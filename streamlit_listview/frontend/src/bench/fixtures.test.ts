@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SHAPES,
   SIZES,
+  baselinesFrom,
   benchData,
   freshCopy,
   isGrouped,
@@ -164,5 +165,57 @@ describe("precondition", () => {
     ).toThrow(
       "benchmark precondition failed: the last row renders after mount",
     );
+  });
+});
+
+describe("baselinesFrom", () => {
+  const task = (name: string, mean: number) => ({ name, latency: { mean } });
+  const report = (...assertionResults: object[]) =>
+    JSON.stringify({ testResults: [{ assertionResults }] });
+
+  it("keys each benchmark by its cell and scenario", () => {
+    const baselines = baselinesFrom(
+      "before.json",
+      report(
+        {
+          fullName: "grouped n=100 mount",
+          title: "mount",
+          benchmarks: [{ tasks: [task("mount", 7)] }],
+        },
+        {
+          fullName: "ungrouped n=100 mount",
+          title: "mount",
+          benchmarks: [{ tasks: [task("mount", 5)] }],
+        },
+        // A cell that the run's filter skipped.
+        { fullName: "grouped n=1000 mount", title: "mount", benchmarks: [] },
+      ),
+    );
+    expect([...baselines.keys()]).toEqual([
+      "grouped n=100 mount",
+      "ungrouped n=100 mount",
+    ]);
+    expect(baselines.get("grouped n=100 mount")?.latency.mean).toBe(7);
+  });
+
+  it("takes the run's own numbers from a report that itself compared", () => {
+    const baselines = baselinesFrom(
+      "after.json",
+      report({
+        fullName: "grouped n=100 mount",
+        title: "mount",
+        benchmarks: [{ tasks: [task("(baseline)", 3), task("mount", 7)] }],
+      }),
+    );
+    expect(baselines.get("grouped n=100 mount")?.latency.mean).toBe(7);
+  });
+
+  it("refuses a report without benchmarks, such as one of vitest 4", () => {
+    expect(() => baselinesFrom("old.json", '{"files":[]}')).toThrow(
+      /^old\.json holds no benchmark\. Record it with: npm run bench/,
+    );
+    expect(() =>
+      baselinesFrom("unit.json", report({ fullName: "a b", title: "b" })),
+    ).toThrow("unit.json holds no benchmark");
   });
 });

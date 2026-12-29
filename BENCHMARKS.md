@@ -54,7 +54,7 @@ A slower result never fails a benchmark. A benchmark fails only when a scenario 
 | Blind to | layout, paint, scroll, Streamlit's rerun round trip | network latency (the server runs on the same machine), the first page load, the browser's input handling (the scenarios click and scroll from a script), the moment the screen shows a frame |
 | Use it for | quick A/B of React-side changes, many samples per scenario | the numbers you quote; DOM-size or CSS work; anything Streamlit-side |
 | Full matrix | about 25 min on the reference machine, 13 of them in the three 100,000-row cells | about 24 min on the reference machine at 3 reps, 4 of them in the three 100,000-row cells |
-| Results | vitest table, JSON through `--outputJson`, built-in `--compare` | JSONL records, `python -m e2e.perf.report` |
+| Results | vitest table, JSON through vitest's `json` reporter, comparison through `LISTVIEW_BENCH_COMPARE` | JSONL records, `python -m e2e.perf.report` |
 | Code | `streamlit_listview/frontend/src/bench/` | `e2e/perf/` |
 
 **Why two tiers.** The frontend tier isolates the part of the cost the component's own code controls, so a React-side improvement appears at full size and with many samples. The browser tier adds everything around it. A fix can therefore look large in the frontend tier and smaller in the browser tier, and both readings are correct: the browser tier also contains the Python call, Streamlit's payload transfer and Chrome's work on a DOM of about 310,000 nodes at 100,000 rows, which React-side changes do not touch. Quote browser-tier numbers to users; use frontend-tier numbers to decide between code alternatives.
@@ -81,7 +81,7 @@ Every benchmark runs over the same cells:
 | `add_option` | type a new value and press Enter, with one row selected | building the added row, the "already in the list?" lookup | yes | yes, on its own page load |
 | `scroll` | scroll through the list in 60 programmatic steps | frame time with the whole DOM | — | yes |
 
-The frontend tier merges the two reset pairs because vitest's `bench()` has no per-iteration setup hook: every timed body must leave the list ready for its own next iteration. The browser tier measures the halves separately.
+The frontend tier merges the two reset pairs because it uses no per-iteration hook: every timed body leaves the list ready for its own next iteration. The browser tier measures the halves separately.
 
 ### Design principles
 
@@ -95,19 +95,19 @@ The frontend tier merges the two reset pairs because vitest's `bench()` has no p
 
 ### Frontend tier
 
-- **Harness.** `vitest bench` (built on tinybench) in jsdom, rendering with `@testing-library/react`. One `describe` per cell (shape × size) and one `bench` per scenario.
+- **Harness.** `vitest bench` (built on tinybench) in jsdom, rendering with `@testing-library/react`. One `describe` per cell (shape × size), and one test with one benchmark per scenario.
 - **Setup is untimed.** A bench's `setup` mounts the list, looks up the DOM elements the timed body needs, and checks the precondition. It runs once before the warm-up and once before the measured run; `teardown` unmounts and releases every cached handle, so 100,000-row trees do not accumulate in memory.
 - **Self-resetting bodies.** `rerun_*` alternate between two pre-built fresh copies of the options, so every rerun hands the component new objects, as a rerun that sends the options does, and no JSON is built inside the timed body. `click_select` alternates between two rows; `add_option` commits a new unique value each time.
 - **Sample budgets.** Without fixed sample counts, large cells would run for minutes:
 
   | Scenario group | ≤ 5,000 rows | 10,000 | 25,000 | 50,000 | 100,000 |
   |---|---|---|---|---|---|
-  | `mount`, `search_narrow_then_clear` | tinybench default: ≥ 500 ms and ≥ 10 samples | 8 | 5 | 3 | 3 |
-  | `rerun_*`, `click_select`, `group_collapse_then_expand` | tinybench default | 15 | 15 | 15 | 15 |
+  | `mount`, `search_narrow_then_clear` | ≥ 500 ms and ≥ 10 samples | 8 | 5 | 3 | 3 |
+  | `rerun_*`, `click_select`, `group_collapse_then_expand` | ≥ 500 ms and ≥ 10 samples | 15 | 15 | 15 | 15 |
   | `add_option` | 10, fixed, because each added row stays in the list | 15 | 15 | 15 | 15 |
 
-  A fixed count runs after one warm-up iteration, two for the sub-second scenarios; the warm-up does not count as a sample.
-- **Positional pairing.** vitest's `--compare` matches benchmarks by the bench file's path and their position in it, not by name; a renamed or moved bench file pairs nothing. The bench file therefore declares every cell and skips the ones a filter leaves out (`describe.skipIf`), so a subset run still aligns with a full baseline, as long as both sides use the same bench file. The `disabled` shape comes last, so a baseline recorded before it existed still aligns with the `grouped` and `ungrouped` cells. A new size, by contrast, moves the cells of every later shape (see *Extending the benchmarks*).
+  A fixed count runs after one warm-up iteration, two for the sub-second scenarios. The open-ended budget warms up for at least 100 ms and 5 iterations. The warm-up does not count as a sample. The bench file sets every budget itself (`SMALL_BUDGET`, `budget`, `cheapBudget`), because tinybench's defaults, 1,000 ms and 64 samples, would run a 5,000-row mount six times as long.
+- **Pairing by name.** `LISTVIEW_BENCH_COMPARE` names the saved JSON of an earlier run. The bench file looks up each benchmark there by cell and scenario, such as `grouped n=50000 mount`, and prints the saved row beside the new one. A subset run therefore compares with a full baseline, and a scenario the baseline lacks prints its own row alone. Results saved with vitest 4 (`--outputJson`) have another format: record them again.
 
 ### Browser tier
 
@@ -165,11 +165,11 @@ npm run bench                                                         # the full
 LISTVIEW_BENCH_SIZES=1000,50000 npm run bench                         # some sizes
 LISTVIEW_BENCH_SHAPES=ungrouped npm run bench                         # one shape
 npm run bench -- -t "rerun"                                           # only benchmarks whose name matches
-npm run bench -- --outputJson ../../bench-results/before.json         # save the results
-npm run bench -- --compare ../../bench-results/before.json            # compare with saved results
+npm run bench -- --reporter=json --outputFile.json=../../bench-results/before.json    # save the results
+LISTVIEW_BENCH_COMPARE=../../bench-results/before.json npm run bench                 # compare with saved results
 ```
 
-`LISTVIEW_BENCH_SIZES` accepts any of `100,1000,5000,10000,25000,50000,100000`; `LISTVIEW_BENCH_SHAPES` accepts `grouped,ungrouped,disabled`. Anything else stops the run with an error naming the allowed values.
+`LISTVIEW_BENCH_SIZES` accepts any of `100,1000,5000,10000,25000,50000,100000`; `LISTVIEW_BENCH_SHAPES` accepts `grouped,ungrouped,disabled`. Anything else stops the run with an error naming the allowed values. `LISTVIEW_BENCH_COMPARE` names a saved result; a file that is missing or holds no benchmark stops the run.
 
 ## Running the browser tier
 
@@ -207,14 +207,14 @@ uv run --extra devel python -m e2e.perf.report bench-results/before.jsonl bench-
 
 ```sh
 # 1. before the change (the browser tier needs a bundle built from these sources)
-(cd streamlit_listview/frontend && npm run build && npm run bench -- --outputJson ../../bench-results/before.json)
+(cd streamlit_listview/frontend && npm run build && npm run bench -- --reporter=json --outputFile.json=../../bench-results/before.json)
 uv run --extra devel pytest e2e/perf/ --perf-out bench-results/before.jsonl
 
 # 2. make the change; rebuild the bundle for the browser tier
 (cd streamlit_listview/frontend && npm run build)
 
 # 3. after the change
-(cd streamlit_listview/frontend && npm run bench -- --outputJson ../../bench-results/after.json --compare ../../bench-results/before.json)
+(cd streamlit_listview/frontend && LISTVIEW_BENCH_COMPARE=../../bench-results/before.json npm run bench -- --reporter=json --outputFile.json=../../bench-results/after.json)
 uv run --extra devel pytest e2e/perf/ --perf-out bench-results/after.jsonl
 uv run --extra devel python -m e2e.perf.report bench-results/before.jsonl bench-results/after.jsonl --markdown
 ```
@@ -232,8 +232,8 @@ git worktree add --detach ../bench-baseline main
 
 # frontend tier
 cp -r streamlit_listview/frontend/src/bench ../bench-baseline/streamlit_listview/frontend/src/
-(cd ../bench-baseline/streamlit_listview/frontend && npx vitest bench --run --outputJson "$HERE/bench-results/main.json")
-(cd streamlit_listview/frontend && npm run bench -- --outputJson ../../bench-results/branch.json --compare ../../bench-results/main.json)
+(cd ../bench-baseline/streamlit_listview/frontend && npx vitest bench --run --reporter=default --reporter=json --outputFile.json="$HERE/bench-results/main.json")
+(cd streamlit_listview/frontend && LISTVIEW_BENCH_COMPARE=../../bench-results/main.json npm run bench -- --reporter=json --outputFile.json=../../bench-results/branch.json)
 
 # browser tier: run from the baseline's root, with the baseline's own uv environment
 cp -r e2e/perf ../bench-baseline/e2e/
@@ -247,7 +247,7 @@ git worktree remove --force ../bench-baseline
 
 - **Why copy instead of pointing at the other checkout.** The browser tier always measures the checkout it runs from, and it refuses to run from anywhere else. The frontend tier imports the component relative to the bench file. Copying the benchmark files into the other checkout is the only way to measure its code with these scenarios.
 - **Requirements for the other checkout.** It needs what the benchmark files use. `main` has all of it as of October 2026; much older versions may not.
-  - Frontend tier: vitest 4, `src/test/makeData.ts`, `Listview` exported from `src/Listview.tsx` with the `data` and `setStateValue` props, the types `Id`, `ListviewData` and `ListviewItem` from `src/types.ts`, and the DOM hooks the scenarios find: `listview-opt-<id>`, `stListviewSearch`, `stListviewNewOption` and the class `listview-group-header--collapsible`, which marks the group header that a click collapses.
+  - Frontend tier: vitest 5 (1.2.0 and earlier have vitest 4: run `npm install --no-save vitest@^5.1.2 @vitest/coverage-v8@^5.1.2 @testing-library/jest-dom@^8.0.0` there after `npm ci`), `src/test/makeData.ts`, `Listview` exported from `src/Listview.tsx` with the `data` and `setStateValue` props, the types `Id`, `ListviewData` and `ListviewItem` from `src/types.ts`, and the DOM hooks the scenarios find: `listview-opt-<id>`, `stListviewSearch`, `stListviewNewOption` and the class `listview-group-header--collapsible`, which marks the group header that a click collapses.
   - Browser tier: `demo/data.py::make_large_dataset` (which imports `demo/parsing.py`), the `app` and `_servers` fixtures of `e2e/conftest.py` with `e2e/e2e_utils.py::StreamlitRunner`, and the hooks above plus `stListview` and `.listview-body`.
 - **Order.** Run the two sides one after the other, never in parallel, and keep the machine otherwise idle.
 
@@ -258,16 +258,18 @@ git worktree remove --force ../bench-baseline
 ### The frontend table
 
 ```text
- ✓ src/bench/listview.bench.tsx > grouped n=50000 93551ms
-     name                    hz       min       max      mean   …     rme  samples
-   · rerun_unchanged     5.1684    160.84    325.88    193.48   …  ±15.28%       15  [3.55x] ⇑
-     rerun_unchanged     1.4574    567.63    808.45    686.13   …   ±7.06%       15  (baseline)
+ ✓ |bench| src/bench/listview.bench.tsx (140 tests | 133 skipped) 4383ms
+   ✓ grouped n=100 (7)
+     ✓ rerun_unchanged 672ms
+       name                 hz     min      max    mean  …     rme  samples
+       rerun_unchanged  595.03  0.9656   7.0476  1.8217  …  ±4.03%      275   fastest
+       (baseline)       546.61  1.2107  10.4389  2.0183  …  ±5.25%      248
 ```
 
-- `mean` (ms) and `hz` (runs per second, 1000 / mean) are the figures to read first. vitest prints no median in this table, but the JSON file has one.
+- `mean` (ms) and `hz` (runs per second, 1000 / mean) are the figures to read first. vitest prints no median in this table, but the JSON file has one (`latency.p50`).
 - `rme` is the relative margin of error: the true mean most likely lies within that percentage of the printed one (a 95 % confidence interval). A difference smaller than the rme of either side is not a result.
 - `samples` is the number of measured iterations; see the sample budgets above.
-- With `--compare`, each benchmark gets a second line marked `(baseline)` and a ratio on the current line: `[3.55x] ⇑` means 3.55 times as many runs per second as the baseline, that is, faster. `⇓` means slower.
+- With `LISTVIEW_BENCH_COMPARE`, each benchmark gets a second row named `(baseline)`. vitest sorts the two rows by `mean` and marks the first one `fastest`. It prints no ratio: divide the two means.
 
 ### The browser report
 
@@ -432,18 +434,18 @@ How to read it:
 
 ## Extending the benchmarks
 
-**A new frontend scenario.** Add a `bench(...)` at the **end** of the cell's `describe` in `src/bench/listview.bench.tsx`. vitest pairs `--compare` by position, so inserting earlier shifts every later pairing. The pattern:
+**A new frontend scenario.** Add a `scenario(...)` to the cell's `describe` in `src/bench/listview.bench.tsx`. The pattern:
 
 - `setup` mounts with the shared `mount()` helper, looks up the elements the body needs, and calls `precondition(...)` so the scenario cannot time a no-op.
 - The body performs the timed operation and leaves the list ready for its own next iteration.
 - `teardown: release` unmounts and clears the cached handles.
 - The budget is `budget(n)` for scenarios of about a second or more at 50,000 rows and `cheapBudget(n)` for faster ones.
 
-Appending keeps every existing pairing, so saved frontend baselines stay comparable; the new scenario has no baseline yet. Any change to an existing scenario's body, setup or budget changes what it measures: re-record the baselines on both sides.
+Saved frontend baselines stay comparable, because a comparison pairs by name; the new scenario has no baseline yet. Any change to an existing scenario's body, setup or budget changes what it measures: re-record the baselines on both sides.
 
 **A new browser scenario.** Add a JavaScript snippet to `e2e/perf/measure.py`, using `window.__bench` helpers such as `until`, `painted`, `byId` and `settled`, and call it from `run_cell`. A snippet that reports `settled_ms` calls `watchLongTasks()` before its action and passes the watcher to `settled()`. The record key you write becomes the scenario name. `report.py` includes every numeric field at the top level of a record and one level inside a dict; it skips booleans and the metadata keys in `META`. A new metadata field therefore goes into `META` too, or the report reads it as a measurement.
 
-**A new size or shape.** Extend `SIZES` / `SHAPES` in both `src/bench/fixtures.ts` and `e2e/perf/cells.py`, and adjust the sample budgets for anything larger than 100,000 rows. A size above 100,000 also needs a sixth digit in both dataset generators, since `item-100000` would sort before `item-99999`. A new size, wherever it goes in `SIZES`, moves every cell of the later shapes: the bench file declares the cells shape by shape, each shape with every size, and vitest's `--compare` pairs them by position. A frontend baseline saved before the change therefore pairs the wrong cells; record both sides again with the new bench file. The browser report pairs records by size and shape and needs nothing. A new shape goes at the **end** of both `SHAPES`, for the same positional pairing as a new scenario. Build its rows in `makeLargeDataset` and in `cells.shape_rows`, pin both to the same literals in `fixtures.test.ts` and `e2e/perf/test_cells.py`, and say whether it has groups in `isGrouped` and `Cell.grouped`. The browser tier repeats the grouping rule in `app_bench.py` (`grouped = shape != "ungrouped"`) and takes the scenario's row ids and search text from the grouped rows in `measure.py::cell_ids`; check both, and the shape lists in the `--perf-shapes` help text in `e2e/perf/conftest.py` and in `app_bench.py`'s docstring.
+**A new size or shape.** Extend `SIZES` / `SHAPES` in both `src/bench/fixtures.ts` and `e2e/perf/cells.py`, and adjust the sample budgets for anything larger than 100,000 rows. A size above 100,000 also needs a sixth digit in both dataset generators, since `item-100000` would sort before `item-99999`. Both tiers pair results by size and shape, so saved baselines stay comparable. For a new shape, build its rows in `makeLargeDataset` and in `cells.shape_rows`, pin both to the same literals in `fixtures.test.ts` and `e2e/perf/test_cells.py`, and say whether it has groups in `isGrouped` and `Cell.grouped`. The browser tier repeats the grouping rule in `app_bench.py` (`grouped = shape != "ungrouped"`) and takes the scenario's row ids and search text from the grouped rows in `measure.py::cell_ids`; check both, and the shape lists in the `--perf-shapes` help text in `e2e/perf/conftest.py` and in `app_bench.py`'s docstring.
 
 **After any change to the benchmark code**, run the quick checks:
 
@@ -460,7 +462,7 @@ uv run --extra devel pytest e2e/perf/ -q --perf-out bench-results/smoke.jsonl --
 
 | File | Purpose |
 |---|---|
-| `streamlit_listview/frontend/src/bench/fixtures.ts` | dataset mirror, payload factory, size/shape filters, precondition guard (unit-tested, covered) |
+| `streamlit_listview/frontend/src/bench/fixtures.ts` | dataset mirror, payload factory, size/shape filters, baseline reader, precondition guard (unit-tested, covered) |
 | `streamlit_listview/frontend/src/bench/listview.bench.tsx` | the frontend scenarios, budgets and cells |
 | `streamlit_listview/frontend/vitest.config.ts` | `benchmark.include`; bench files excluded from coverage |
 | `e2e/perf/app_bench.py` | the Streamlit app the browser tier drives |

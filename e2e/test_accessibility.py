@@ -28,21 +28,44 @@ AXE = (
 # axe reports a target inside a shadow root as [[host, inner]]; join(" ") turns
 # the inner pair into "host,inner", so a comma in the keys below marks the
 # shadow boundary.
+#
+# `nestedRows` counts the one false positive the scan drops. Since axe-core 4.14
+# label-content-name-mismatch (WCAG 2.5.3) runs by default, and it takes all text
+# inside an element for its label. A collapsible group is a treeitem that holds
+# its rows, as the ARIA tree pattern nests them, so the rule asks for every row's
+# text in the group's name. The group's visible label is its header alone. The
+# scan drops the finding only while the name contains the header's text; a name
+# that differs from the header still fails.
 _RUN = """async (element) => {
   const result = await axe.run(element, {
     runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    elementRef: true,
   });
+  const namedByHeader = (group) => {
+    const header = group.querySelector(
+      ":scope > .listview-group-header > .listview-group-header__name",
+    );
+    return (
+      group.matches('[role="treeitem"][aria-expanded]') &&
+      header !== null &&
+      group.getAttribute("aria-label").includes(header.textContent)
+    );
+  };
+  const findings = result.violations.flatMap((rule) =>
+    rule.nodes.map((node) => ({
+      rule: rule.id,
+      impact: rule.impact,
+      help: rule.help,
+      url: rule.helpUrl,
+      target: node.target.join(" "),
+      nestedRows:
+        rule.id === "label-content-name-mismatch" && namedByHeader(node.element),
+    })),
+  );
   return {
     passes: result.passes.length,
-    violations: result.violations.flatMap((rule) =>
-      rule.nodes.map((node) => ({
-        rule: rule.id,
-        impact: rule.impact,
-        help: rule.help,
-        url: rule.helpUrl,
-        target: node.target.join(" "),
-      })),
-    ),
+    violations: findings.filter((finding) => !finding.nestedRows),
+    nestedRows: findings.filter((finding) => finding.nestedRows).length,
   };
 }"""
 
@@ -57,8 +80,8 @@ INHERITED: dict[tuple[str, str], str] = {}
 KNOWN_DEFECTS: dict[tuple[str, str], str] = {}
 
 
-def _violations(page: Page, root: Locator | None = None) -> list[dict[str, Any]]:
-    """Every violation axe-core reports inside the listview, exceptions included.
+def _run_axe(page: Page, root: Locator | None = None) -> dict[str, Any]:
+    """The result of _RUN on the listview.
 
     `root` is the listview's stListview element; by default the page's only one.
     """
@@ -70,7 +93,12 @@ def _violations(page: Page, root: Locator | None = None) -> list[dict[str, Any]]
     # An empty context reports no violations either, so zero violations prove
     # something only when the scan checked the widget.
     assert result["passes"] > 0, "axe-core checked nothing inside the listview"
-    return cast(list[dict[str, Any]], result["violations"])
+    return result
+
+
+def _violations(page: Page, root: Locator | None = None) -> list[dict[str, Any]]:
+    """Every violation inside the listview, INHERITED and KNOWN_DEFECTS included."""
+    return cast(list[dict[str, Any]], _run_axe(page, root)["violations"])
 
 
 def _scan(page: Page, root: Locator | None = None) -> list[dict[str, Any]]:
@@ -147,6 +175,18 @@ def test_every_known_defect_still_shows(page: Page):
     seen = {(v["rule"], v["target"]) for v in _violations(page)}
     fixed = sorted(KNOWN_DEFECTS.keys() - seen)
     assert not fixed, f"no longer reported; remove from KNOWN_DEFECTS: {fixed}"
+
+
+def test_axe_still_counts_nested_rows_as_the_group_label(page: Page):
+    # Once axe-core reads a treeitem's own label only, `nestedRows` in _RUN goes.
+    assert _run_axe(page)["nestedRows"] > 0, "drop the nestedRows exception"
+
+
+def test_a_group_name_that_differs_from_its_header_fails(page: Page):
+    # The exception must not swallow a real mismatch.
+    group = page.get_by_role("treeitem", name="Fruit")
+    group.evaluate("(element) => element.setAttribute('aria-label', 'Vegetables')")
+    assert [v["rule"] for v in _violations(page)] == ["label-content-name-mismatch"]
 
 
 def test_a_collapsed_group_is_accessible(page: Page):

@@ -21,14 +21,14 @@
 minimum_pre_commit_version: "4.4.0" # `language: unsupported`
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.109
+    rev: v1.5.0
     hooks:
       # ty checks the whole project on every commit, against the project
       # environment (uv check). --extra devel adds pytest and Playwright for the
@@ -44,12 +44,21 @@ repos:
         args: [--extra, devel, --no-install-project, --frozen]
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.9
+    rev: 0.14.0
     hooks:
       # Runs only when uv.lock or pyproject.toml changes. --locked also fails
       # when uv.lock is out of date with pyproject.toml.
+      #
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): a crash in Pillow's ImageMath.
+      # Pillow 13.0.0, the newest release, has it. Streamlit pulls Pillow in;
+      # neither Streamlit nor this project calls ImageMath. The hook fails again
+      # once a fixed Pillow appears: run `uv lock --upgrade-package pillow` and
+      # remove the exception.
       - id: uv-audit
-        args: [--locked, --preview-features=audit-command]
+        args:
+          - --locked
+          - --preview-features=audit-command
+          - --ignore-until-fixed=GHSA-rr9w-vmjp-9cg9
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
@@ -67,14 +76,14 @@ repos:
         always_run: true
 
   - repo: https://github.com/crate-ci/typos
-    rev: v1.52.2
+    rev: v1.53.0
     hooks:
       # Fixes what it can (--write-changes): stage the file and commit again.
       # Its exceptions live under [tool.typos] in pyproject.toml.
       - id: typos
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.24.2
+    rev: v0.25.0
     hooks:
       # Checks only: fix the document by hand. The rules live in
       # .markdownlint-cli2.jsonc.

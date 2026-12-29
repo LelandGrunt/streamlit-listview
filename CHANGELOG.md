@@ -2,6 +2,12 @@
 
 Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers follow [Semantic Versioning](https://semver.org/) with one exception: a release that breaks compatibility raises the minor version, not the major one, so the package stays on 1.x. Such a release says so at the top of its notes.
 
+## [Unreleased]
+
+### Changed
+
+- **The bundled JavaScript libraries move to their newest patch releases.** The listview looks and behaves as before. For maintainers: the development tools move to their newest releases too, among them vitest 5.1, vite 8.4, TypeScript 7.1, axe-core 4.14, Playwright 1.66, ruff 0.17.8, ty 1.5 and uv 0.14, and `uv.lock` pins Streamlit 1.69. vitest 5 drops `--outputJson` and `--compare`; BENCHMARKS.md describes how to save and compare results now.
+
 ## [1.2.0] - 2026-11-25
 
 ### Added
@@ -128,6 +134,7 @@ The first render, scrolling, and the data sent per rerun are unchanged. A rerun 
 
 First stable release.
 
+[Unreleased]: https://github.com/LelandGrunt/streamlit-listview/compare/v1.2.0...HEAD
 [1.2.0]: https://github.com/LelandGrunt/streamlit-listview/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/LelandGrunt/streamlit-listview/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/LelandGrunt/streamlit-listview/compare/v1.0.0...v1.0.1

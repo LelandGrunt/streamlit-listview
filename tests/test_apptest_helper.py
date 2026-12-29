@@ -240,7 +240,7 @@ def test_a_selection_no_user_can_make_is_refused(params, ids, message):
 def test_an_id_of_another_type_raises_valueerror():
     lv = testing.get_listview(_run(**BASE), "tables")
     with pytest.raises(ValueError, match="selected id must be a str or int"):
-        lv.set_selection([1.5])
+        lv.set_selection([1.5])  # ty: ignore[invalid-argument-type]  # the wrong type is the test
 
 
 def _raising_app():

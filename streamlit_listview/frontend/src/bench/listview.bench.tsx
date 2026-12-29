@@ -1,4 +1,6 @@
-import { bench, describe } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, test } from "vitest";
+import type { BenchRunOptions } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import { Listview } from "../Listview";
@@ -6,6 +8,7 @@ import type { Id, ListviewData, ListviewItem } from "../types";
 import {
   SHAPES,
   SIZES,
+  baselinesFrom,
   benchData,
   freshCopy,
   isGrouped,
@@ -16,8 +19,8 @@ import {
 
 /**
  * Frontend-tier performance benchmark: the component through its public
- * surface (props and DOM events) in jsdom, at every size and shape, one bench
- * per scenario. `npm run bench`; BENCHMARKS.md has the
+ * surface (props and DOM events) in jsdom, at every size and shape, one test
+ * with one benchmark per scenario. `npm run bench`; BENCHMARKS.md has the
  * two tiers' roles, the compare workflow and the caveats — React development
  * build, jsdom DOM speed — that make these numbers relative, never absolute.
  *
@@ -25,18 +28,16 @@ import {
  * payload types and the shared test-data factory — so the file measures ANY
  * checkout: a baseline (`main`) is benchmarked by copying src/bench/ into it.
  *
- * Every cell is declared, always, in the fixed SHAPES x SIZES order, and the
- * ones outside LISTVIEW_BENCH_SHAPES / LISTVIEW_BENCH_SIZES are skipped rather
- * than omitted: `vitest bench --compare` pairs benchmarks by their position in
- * the file, not by name, so a loop over only the selected cells would line a
- * subset run up against the wrong cells of a full baseline.
+ * LISTVIEW_BENCH_COMPARE names the JSON report of an earlier run. Each
+ * benchmark then prints that run's row beside its own, paired by cell and
+ * scenario name, so a subset run compares with a full baseline.
  *
- * vitest's bench() gives tinybench no per-iteration hook (the runner builds
- * `new Task(bench, name, fn)` without options), only a Bench-level `setup` /
- * `teardown` that runs once before the warm-up and once before the measured
- * run. Every body below therefore leaves the list ready for its own next
- * iteration; the two scenarios that would need an untimed reset between
- * halves (search, group toggle) measure both halves together.
+ * `setup` and `teardown` run once around the warm-up and once around the
+ * measured run. The scenarios use none of tinybench's per-iteration hooks, so
+ * that their numbers stay comparable with the ones BENCHMARKS.md records.
+ * Every body below therefore leaves the list ready for its own next iteration;
+ * the two scenarios that would need an untimed reset between halves (search,
+ * group toggle) measure both halves together.
  */
 
 const sizes = subsetFromEnv(
@@ -50,24 +51,60 @@ const shapes = subsetFromEnv(
   SHAPES,
 );
 
+const comparePath = process.env["LISTVIEW_BENCH_COMPARE"]?.trim();
+const baselines = comparePath
+  ? baselinesFrom(comparePath, readFileSync(comparePath, "utf8"))
+  : undefined;
+
 const noop = () => {};
 
-interface BenchBudget {
-  iterations?: number;
-  time?: number;
-  warmupIterations?: number;
-  warmupTime?: number;
+// The slowest cell (100k rows) takes about a minute per scenario on the
+// reference machine; vitest's limit for a benchmark is 60 s.
+const TIMEOUT_MS = 600_000;
+
+/** Declares one scenario of the enclosing cell: a test that runs one benchmark. */
+function scenario(name: string, body: () => void, options: BenchRunOptions) {
+  // eslint-disable-next-line vitest/valid-title -- every call below passes a string literal
+  test(name, { timeout: TIMEOUT_MS }, async ({ bench, task }) => {
+    const current = bench(name, body);
+    const baseline = baselines?.get(`${task.suite?.name} ${name}`);
+    if (baseline === undefined) {
+      await current.run(options);
+    } else {
+      await bench.compare(
+        current,
+        bench.from("(baseline)", () => baseline),
+        options,
+      );
+    }
+  });
 }
 
-// tinybench runs a task until BOTH its time budget (default 500 ms) and its
-// iteration count (default 10) are met. Up to 5k rows that is cheap. Above it
-// one iteration costs seconds (a mount in jsdom on 2026-10-11: 2.6-2.8 s at
-// 50k, 6.1-6.7 s at 100k, across the shapes), so the count is fixed and the
-// budgets zeroed, with one warm-up iteration instead of five. 100k keeps 50k's
-// 3: each 100k cell already runs about 4 minutes.
+type BenchBudget = Required<
+  Pick<
+    BenchRunOptions,
+    "iterations" | "time" | "warmupIterations" | "warmupTime"
+  >
+>;
+
+// Spelled out, because tinybench's own defaults (1,000 ms and 64 iterations)
+// would run a 5k-row mount six times as long.
+const SMALL_BUDGET: BenchBudget = {
+  iterations: 10,
+  time: 500,
+  warmupIterations: 5,
+  warmupTime: 100,
+};
+
+// tinybench runs a task until BOTH its time budget and its iteration count are
+// met. Up to 5k rows SMALL_BUDGET is cheap. Above it one iteration costs
+// seconds (a mount in jsdom on 2026-10-11: 2.6-2.8 s at 50k, 6.1-6.7 s at
+// 100k, across the shapes), so the count is fixed and the budgets zeroed, with
+// one warm-up iteration instead of five. 100k keeps 50k's 3: each 100k cell
+// already runs about 4 minutes.
 function budget(n: number): BenchBudget {
   if (n <= 5_000) {
-    return {};
+    return SMALL_BUDGET;
   }
   const iterations = n <= 10_000 ? 8 : n <= 25_000 ? 5 : 3;
   return { iterations, time: 0, warmupIterations: 1, warmupTime: 0 };
@@ -79,7 +116,7 @@ function budget(n: number): BenchBudget {
 // above 5k rows they get a larger fixed count.
 function cheapBudget(n: number): BenchBudget {
   if (n <= 5_000) {
-    return {};
+    return SMALL_BUDGET;
   }
   return { iterations: 15, time: 0, warmupIterations: 2, warmupTime: 0 };
 }
@@ -110,11 +147,11 @@ for (const shape of SHAPES) {
           ...overrides,
         });
 
-      // Render AND unmount in the timed body: with no per-iteration hook, the
+      // Render AND unmount in the timed body: without a per-iteration hook, the
       // alternative is hundreds of 100-row trees (or three 100k ones) left
       // mounted, skewing every later iteration. The unmount is ~10% of the
       // mount at 50k; the number is a mount cycle and is documented as such.
-      bench(
+      scenario(
         "mount",
         () => {
           render(<Listview data={cellData(base)} setStateValue={noop} />);
@@ -183,7 +220,7 @@ for (const shape of SHAPES) {
       // compares a payload of NEW objects against them — the real rerun path —
       // while building the copy stays out of the timed body.
       let turn = 0;
-      bench("rerun_unchanged", () => rerenderWith(ring[turn++ & 1]!), {
+      scenario("rerun_unchanged", () => rerenderWith(ring[turn++ & 1]!), {
         ...cheapOpts,
         setup: () => {
           mount();
@@ -199,7 +236,7 @@ for (const shape of SHAPES) {
       // one-row change against the previous payload. The setup runs both once,
       // so a rerun the component ignored cannot pass as a fast one.
       const midLabel = () => row(base[mid]!.id)?.textContent ?? "";
-      bench("rerun_one_changed", () => rerenderWith(ring[turn++ & 1]!), {
+      scenario("rerun_one_changed", () => rerenderWith(ring[turn++ & 1]!), {
         ...cheapOpts,
         setup: () => {
           mount();
@@ -227,7 +264,7 @@ for (const shape of SHAPES) {
       // Narrow to one row, then clear. The clear is the quadratic-insert path
       // the render chunks fix and dominates the number; the browser tier
       // measures the two halves apart.
-      bench(
+      scenario(
         "search_narrow_then_clear",
         () => {
           setSearch(needle);
@@ -253,7 +290,7 @@ for (const shape of SHAPES) {
       );
 
       // Alternate two rows so every click changes the selection.
-      bench(
+      scenario(
         "click_select",
         () => {
           fireEvent.click(targets[turn++ & 1]!);
@@ -276,7 +313,7 @@ for (const shape of SHAPES) {
 
       if (grouped) {
         const collapsed = () => row(first) === null;
-        bench(
+        scenario(
           "group_collapse_then_expand",
           () => {
             fireEvent.click(header);
@@ -312,7 +349,7 @@ for (const shape of SHAPES) {
       // unique value each iteration, so no commit is a no-op.
       //
       // Every commit adds a row that STAYS (added options persist), so the
-      // count is fixed at every size: tinybench's open-ended time budget would
+      // count is fixed at every size: SMALL_BUDGET's open-ended time budget would
       // grow a 100-row list by hundreds of rows and end up measuring a
       // different list than it started with. Up to 5k rows: 10 iterations +
       // the setup probe = at most 11 extra rows per mount (setup remounts for
@@ -323,7 +360,7 @@ for (const shape of SHAPES) {
           ? { iterations: 10, time: 0, warmupIterations: 1, warmupTime: 0 }
           : cheapOpts;
       let added = 0;
-      bench(
+      scenario(
         "add_option",
         () => {
           fireEvent.change(input, { target: { value: `bench-${added++}` } });

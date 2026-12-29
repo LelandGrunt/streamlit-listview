@@ -1,3 +1,4 @@
+import type { BaselineData } from "vitest";
 import type { ListviewData, ListviewItem } from "../types";
 import { makeData } from "../test/makeData";
 
@@ -19,9 +20,7 @@ export type Size = (typeof SIZES)[number];
 /**
  * `grouped` = batches of 100 (the demo/e2e shape); `ungrouped` = no group key;
  * `disabled` = `grouped` plus a `disabled` key on every row, `true` on every
- * tenth (rows 5, 15, 25, …). `disabled` stays LAST: `vitest bench --compare`
- * pairs cells by position, so a baseline recorded before it existed still
- * lines up with the first two shapes.
+ * tenth (rows 5, 15, 25, …).
  */
 export const SHAPES = ["grouped", "ungrouped", "disabled"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -106,6 +105,49 @@ export function subsetFromEnv<T extends string | number>(
     }
     return match;
   });
+}
+
+/** The parts of vitest's JSON report (`--reporter=json`) a baseline needs. */
+interface BenchReport {
+  testResults?: {
+    assertionResults: {
+      fullName: string;
+      title: string;
+      benchmarks?: { tasks: (BaselineData & { name: string })[] }[];
+    }[];
+  }[];
+}
+
+/**
+ * The benchmarks of an earlier run, from the text of its JSON report, keyed by
+ * the test's full name: "grouped n=1000 mount". A report without a benchmark
+ * throws, naming `source`: a comparison against nothing would read as a plain
+ * run. A report of vitest 4 (`--outputJson`) has another shape and throws too.
+ */
+export function baselinesFrom(
+  source: string,
+  text: string,
+): Map<string, BaselineData> {
+  const report = JSON.parse(text) as BenchReport;
+  const baselines = new Map<string, BaselineData>();
+  for (const file of report.testResults ?? []) {
+    for (const { fullName, title, benchmarks = [] } of file.assertionResults) {
+      // A run that compared holds two tasks: its own, named like the test, and
+      // the baseline it was compared with.
+      const own = benchmarks
+        .flatMap((benchmark) => benchmark.tasks)
+        .find((task) => task.name === title);
+      if (own !== undefined) {
+        baselines.set(fullName, own);
+      }
+    }
+  }
+  if (baselines.size === 0) {
+    throw new Error(
+      `${source} holds no benchmark. Record it with: npm run bench -- --reporter=json --outputFile.json=${source}`,
+    );
+  }
+  return baselines;
 }
 
 /**
