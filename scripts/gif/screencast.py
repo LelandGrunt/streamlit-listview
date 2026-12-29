@@ -42,6 +42,11 @@ FFMPEG_HINT = (
 )
 
 VIEWPORT: ViewportSize = {"width": 1280, "height": 800}
+# The width and height that Chromium takes away from the tab once a capture
+# starts (measured in Chromium 161). Playwright fits the window to the viewport,
+# so without this extra room the video loses its right and bottom edges. More
+# room is no safety margin: Chromium then scales the picture down.
+CAPTURE_INSET = (18, 62)
 # The local server shows a Deploy button in the toolbar; viewer mode hides it and
 # keeps the app menu with "Record screen".
 SERVER_ARGS = ("--client.toolbarMode", "viewer")
@@ -65,7 +70,8 @@ TAB_ONLY_JS = """
       surfaceSwitching: "exclude",
       monitorTypeSurfaces: "exclude",
     });
-    const surface = stream.getVideoTracks()[0]?.getSettings().displaySurface;
+    window.__tourTrack = stream.getVideoTracks()[0];
+    const surface = window.__tourTrack?.getSettings().displaySurface;
     window.__tourSurface = surface ?? "none";
     if (surface !== "browser") {
       stream.getTracks().forEach((track) => track.stop());
@@ -353,6 +359,32 @@ def check_surface(surface: str | None) -> None:
         raise SystemExit(f"refused to record: the capture source is {surface}")
 
 
+def check_size(size: ViewportSize) -> None:
+    """Stop unless the capture shows the whole viewport at its own size."""
+    if size != VIEWPORT:
+        raise SystemExit(
+            f"refused to record: the capture is {size['width']}x{size['height']}, "
+            f"not {VIEWPORT['width']}x{VIEWPORT['height']}: adjust CAPTURE_INSET"
+        )
+
+
+def make_room_for_capture(page: Page) -> None:
+    """Enlarge the window by what Chromium takes away while it captures the tab."""
+    cdp = page.context.new_cdp_session(page)
+    window = cdp.send("Browser.getWindowForTarget")
+    width, height = CAPTURE_INSET
+    cdp.send(
+        "Browser.setWindowBounds",
+        {
+            "windowId": window["windowId"],
+            "bounds": {
+                "width": window["bounds"]["width"] + width,
+                "height": window["bounds"]["height"] + height,
+            },
+        },
+    )
+
+
 def record(url: str, webm: Path) -> None:
     """Record the tour against the demo at ``url`` and save the video to ``webm``."""
     with sync_playwright() as p:
@@ -365,6 +397,7 @@ def record(url: str, webm: Path) -> None:
             context.add_init_script(RUNS_JS)
             context.add_init_script(CURSOR_JS)
             page = context.new_page()
+            make_room_for_capture(page)
             page.goto(url)
             page.get_by_test_id("stListview").first.wait_for(timeout=90_000)
             page.wait_for_function("window.__tourRuns >= 1", timeout=90_000)
@@ -378,6 +411,14 @@ def record(url: str, webm: Path) -> None:
             # to leave is enough; a countdown that is already gone passes.
             page.get_by_test_id("stCountdown").wait_for(
                 state="detached", timeout=15_000
+            )
+            check_size(
+                page.evaluate(
+                    """() => {
+                        const { width, height } = window.__tourTrack.getSettings();
+                        return { width, height };
+                    }"""
+                )
             )
             try:
                 play_tour(Tour(page))

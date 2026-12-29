@@ -31,6 +31,16 @@ def test_check_surface_accepts_a_browser_tab():
     screencast.check_surface("browser")
 
 
+def test_check_size_refuses_a_capture_smaller_than_the_viewport():
+    # A Chromium that takes another strip off the tab would crop the GIF.
+    with pytest.raises(SystemExit, match=r"is 1262x738, not 1280x800: .*CAPTURE_INSET"):
+        screencast.check_size({"width": 1262, "height": 738})
+
+
+def test_check_size_accepts_the_whole_viewport():
+    screencast.check_size({"width": 1280, "height": 800})
+
+
 class _FakeKeyboard:
     def __init__(self) -> None:
         self.pressed: list[str] = []
