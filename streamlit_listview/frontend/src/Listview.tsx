@@ -238,7 +238,7 @@ export const Listview: FC<ListviewProps> = ({
   // between visible rows never jogs the list under the user, while a step past
   // either edge scrolls by exactly one row.
   const scrollFocusIntoView = useCallback(
-    (id: Id, hold: boolean) => scrollToId(id, "nearest", hold),
+    (id: Id) => scrollToId(id, "nearest"),
     [scrollToId],
   );
 

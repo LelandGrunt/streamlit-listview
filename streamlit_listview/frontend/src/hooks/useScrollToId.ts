@@ -25,13 +25,18 @@ const FORGET_WAIT_FRAMES = 4;
 const STYLE_WAIT_FRAMES = 600;
 
 /**
- * How many more frames a scroll with `hold` repeats: the one after every group
- * opened or closed. The browser sizes a skipped chunk by an estimate
- * (listview.css) and renders it a frame after the scroll brings it into view.
- * With labels of uneven height it then changes its size and moves the header or
- * row, and the correction can bring the next chunk into view. The bound keeps
- * the hold from fighting the user's own scrolling: six frames are 0.1 seconds
- * at 60 Hz.
+ * How many more frames every scroll repeats, so that its target stays in view.
+ * The browser sizes a skipped chunk by an estimate (listview.css) and renders
+ * it a frame after the scroll brings it into view. With labels of uneven height
+ * it then changes its size and moves the header or row, and the correction can
+ * bring the next chunk into view. In 400 rows with labels of two or more lines
+ * below a short first one, a single scroll left the last row 2,240 px below the
+ * frame after End, and one ArrowUp left a row 2,000 px below it in WebKit. The
+ * list came to rest within three frames. The repeats measure a clean layout, so
+ * they cost little: while an arrow key is held down in 10,000 rows, 0.1 ms per
+ * key in Chromium, 0.3 ms in WebKit, and nothing measurable in Firefox, where a
+ * key takes about 30 ms (2026-12-29). The bound keeps the hold from fighting
+ * the user's own scrolling: six frames are 0.1 seconds at 60 Hz.
  */
 const HOLD_FRAMES = 6;
 
@@ -111,11 +116,17 @@ function findNode(
   return null;
 }
 
-/** Scrolls `body` once, so that `row` lies where `block` wants it. */
+/**
+ * Scrolls `body` once, so that `row` lies where `block` wants it. A `repeat`
+ * leaves a "nearest" row alone that already fills the frame: of a row taller
+ * than the frame only one edge fits, so each repeat would bring in the edge
+ * that the one before pushed out, and the row would flicker.
+ */
 function scrollToRow(
   body: HTMLElement,
   row: Element,
   block: ScrollBlock,
+  repeat: boolean,
 ): void {
   const frame = body.clientHeight;
   const rowBox = row.getBoundingClientRect();
@@ -142,10 +153,16 @@ function scrollToRow(
     const stickyHeight = first.classList.contains("listview-group-header")
       ? first.getBoundingClientRect().height
       : 0;
-    if (top - stickyHeight < body.scrollTop) {
-      body.scrollTop = top - stickyHeight; // above the visible band → top edge in, under the header
-    } else if (top + rowBox.height > body.scrollTop + frame) {
-      body.scrollTop = top + rowBox.height - frame; // below → bottom edge in
+    const above = body.scrollTop - (top - stickyHeight); // px hidden at the top
+    const below = top + rowBox.height - (body.scrollTop + frame); // and at the bottom
+    // -1: the browser rounds scrollTop, so an edge can lie a fraction inside.
+    if (repeat && above > -1 && below > -1) {
+      return;
+    }
+    if (above > 0) {
+      body.scrollTop -= above; // above the visible band → top edge in, under the header
+    } else if (below > 0) {
+      body.scrollTop += below; // below → bottom edge in
     }
   }
 }
@@ -178,7 +195,9 @@ function scrollToRow(
  * the latest stops at its next frame. useScrollToGroup counts with the same
  * `begin`, so a header the keyboard lands on supersedes a waiting row too.
  *
- * With `hold`, the scroll repeats for HOLD_FRAMES more frames.
+ * The scroll repeats for HOLD_FRAMES more frames, whoever asks for it: an
+ * arrow key, End, the jump to a default and the reveal of an added row can all
+ * bring a chunk into view that then grows above the target.
  *
  * `remeasureRowHeight` is the function useRowHeight returns. The returned
  * callback keeps its identity across renders (its inputs do), which the
@@ -188,20 +207,14 @@ export function useScrollToId(
   bodyRef: RefObject<HTMLDivElement | null>,
   remeasureRowHeight: () => void,
   beginRequest: () => () => boolean,
-): (id: Id, block?: ScrollBlock, hold?: boolean) => void {
+): (id: Id, block?: ScrollBlock) => void {
   return useCallback(
-    (id: Id, block: ScrollBlock = "center", hold = false) => {
+    (id: Id, block: ScrollBlock = "center") => {
       const isLatest = beginRequest();
       const attempt = (framesLeft: number, holdLeft: number): void => {
-        if (!isLatest()) {
-          return;
-        }
         const body = bodyRef.current;
-        // Unreachable in practice: the body renders unconditionally, and this
-        // callback only runs after a commit. It guards an unmount racing the
-        // rAF.
-        /* v8 ignore next 3 */
-        if (!body) {
+        // The list unmounted, or a later request took over.
+        if (!body || !isLatest()) {
           return;
         }
         const node = findNode(body, optionDomId(id), ".listview-item");
@@ -221,7 +234,7 @@ export function useScrollToId(
           return;
         }
         remeasureRowHeight();
-        scrollToRow(body, node, block);
+        scrollToRow(body, node, block, holdLeft < HOLD_FRAMES);
         if (holdLeft > 0) {
           requestAnimationFrame(() => attempt(framesLeft, holdLeft - 1));
         }
@@ -235,7 +248,7 @@ export function useScrollToId(
           requestAnimationFrame(() => whenStyled(framesLeft - 1));
           return;
         }
-        attempt(FORGET_WAIT_FRAMES, hold ? HOLD_FRAMES : 0);
+        attempt(FORGET_WAIT_FRAMES, HOLD_FRAMES);
       };
       requestAnimationFrame(() => whenStyled(STYLE_WAIT_FRAMES));
     },
@@ -280,10 +293,10 @@ function scrollToHeader(
  * comes back to the frame's top, header and first rows. Measured from the
  * group's block, which is not sticky. The list body only, as in useScrollToId.
  *
- * With `hold`, the scroll repeats for HOLD_FRAMES more frames. With `offset`,
- * the header goes to that many px below the frame's top instead, as far as the
- * list can scroll: a double-click on a header opens or closes every group, and
- * the header stays under the pointer (useHeaderClicks).
+ * The scroll repeats for HOLD_FRAMES more frames. With `offset`, the header
+ * goes to that many px below the frame's top instead, as far as the list can
+ * scroll: a double-click on a header opens or closes every group, and the
+ * header stays under the pointer (useHeaderClicks).
  *
  * It starts a request with the `beginRequest` useScrollToId gets, so a row
  * request still waiting for its chunk gives up, and a held header gives way to
@@ -292,9 +305,9 @@ function scrollToHeader(
 export function useScrollToGroup(
   bodyRef: RefObject<HTMLDivElement | null>,
   beginRequest: () => () => boolean,
-): (group: GroupKey, hold?: boolean, offset?: number) => void {
+): (group: GroupKey, offset?: number) => void {
   return useCallback(
-    (group: GroupKey, hold = false, offset?: number) => {
+    (group: GroupKey, offset?: number) => {
       const isLatest = beginRequest();
       const attempt = (framesLeft: number): void => {
         const body = bodyRef.current;
@@ -307,7 +320,7 @@ export function useScrollToGroup(
           requestAnimationFrame(() => attempt(framesLeft - 1));
         }
       };
-      requestAnimationFrame(() => attempt(hold ? HOLD_FRAMES : 0));
+      requestAnimationFrame(() => attempt(HOLD_FRAMES));
     },
     [bodyRef, beginRequest],
   );
