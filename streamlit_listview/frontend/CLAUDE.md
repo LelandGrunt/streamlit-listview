@@ -12,7 +12,7 @@ These rules extend the root `CLAUDE.md`. The comments next to the code give the 
 - `utils/`: the shared helpers without hooks (see *One helper per question*).
 - `markdown/`: `streamlitPlugins.ts` (the remark plugins), `links.tsx` (the link renderer and `transformUri`) and `detect.ts` (emoji detection). `components/Markdown.tsx` assembles them into a `react-markdown` stack that matches Streamlit's renderer: GFM; remark-directive for `:red[…]`, colors and badges; a preprocess that turns `:material/icon:` and `:streamlit:` into placeholders before parsing; and emoji, imported statically and enabled on demand. Raw HTML stays escaped (no `unsafe_allow_html`). LaTeX renders as literal text, because KaTeX would add about 1.4 MB of inlined fonts to the bundle.
 - `bench/`: the frontend-tier benchmark (see `BENCHMARKS.md`). `fixtures.ts` mirrors `demo/data.py::make_large_dataset` and `e2e/perf/cells.py::shape_rows`, and tests in both languages pin the three to the same literals. `*.bench.tsx` runs under `vitest bench` only: the coverage run and the production typecheck skip it, and `npm test`'s `tsc -p tsconfig.test.json` compiles it. `fixtures.ts` falls under both, so it needs full coverage.
-- `test/`: the test support: `makeData.ts` (the one `ListviewData` factory, which `bench/fixtures.ts` uses too), `hast.ts` and `setup.ts`.
+- `test/`: the test support: `makeData.ts` (the one `ListviewData` factory, which `bench/fixtures.ts` uses too, and the English texts as Python ships them), `hast.ts` and `setup.ts`.
 
 ## One helper per question
 
@@ -78,7 +78,7 @@ The rules:
 ## Search, the add field and the help
 
 - **A search filters only while its field shows.** A keyed instance keeps `query` across a rerun that turns `enable_search` off; `Listview` filters by `activeQuery`, which is empty then, so no hidden text narrows the rows, the Select all scope or the first Esc. The text stays, and the field brings it back when search returns.
-- **The add field refuses what it cannot select, and keeps the text.** `useAddNewOption` returns a hint instead of `null` for a new entry at the cap, for an existing row at the cap that is not selected, and for a disabled row that is not selected (`refusalForRow`); the cap hint is `st.multiselect`'s own message. A typed label that names an existing row still reveals that row, refused or not. A row already selected is taken as it is.
+- **The add field refuses what it cannot select, and keeps the text.** `useAddNewOption` returns a hint instead of `null` for a new entry at the cap, for an existing row at the cap that is not selected, and for a disabled row that is not selected (`refusalForRow`); the English cap hint is `st.multiselect`'s own message. A typed label that names an existing row still reveals that row, refused or not. A row already selected is taken as it is.
 - **An add keeps the search,** by design. A new entry the query does not match stays hidden until the search clears, and there is no row to scroll to.
 
 ### The help popover
@@ -88,6 +88,12 @@ The rules:
 - **The body scrolls, never the popover.** The hover bridge (`::before`) lies outside the popover's box, and overflow on the popover would clip it; the pointer would then lose the popover crossing the gap. The popover has no padding of its own, so the body's box is the popover's.
 - **No portal.** The popover stays inside the instance's shadow root, where it inherits the theme's `--st-*` properties. A document-level portal would need the theme passed to it.
 - **Browser tests:** `e2e/test_help_popover.py` (keyboard, placement in the main body and the sidebar, the hover bridge below the trigger, a code label's name). The two link tests skip WebKit, which, like Safari by default, leaves links out of the Tab order.
+
+## Texts and the pinned header
+
+- **Components take every visible text from the payload:** `data.texts`, `search_placeholder`, `ungrouped_label` and `placeholder`. Python resolves them (`streamlit_listview/CLAUDE.md`, *Texts*), so write no English default here. Three accessible names stay English: "Search", "Clear search" and "Help for" with the label.
+- **Beside a pinned search field, the toggle takes the size of the larger of its two labels.** `data-other-label` carries the label it does not show, and `::after` holds the room for it, hidden. A click swaps the labels, and without that room the field would change its width or the toggle its line.
+- **The header wraps by the labels, not at a fixed width.** The field's `flex-basis` keeps room for 3rem of text, and the toggle moves to its own line when both do not fit. A fixed width fits the labels of one language only.
 
 ## Markdown safety
 

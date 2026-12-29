@@ -4,16 +4,24 @@ These rules extend the root `CLAUDE.md`. The comments in `__init__.py` and `_opt
 
 ## Files
 
-- `__init__.py` defines `listview(...)` and declares the component on its first call (`_get_component`). **Never declare it at import time:** outside a Streamlit runtime the declaration raises `StreamlitAPIException`, and an app's tests import the package without a runtime. `_validate_params` checks the parameters. `listview()` then normalizes and sorts the options, resolves the defaults (`_resolve_default_ids`), reads a keyed instance's persisted selection (`_persisted_selection`), ships a `data` dict to the frontend and maps the returned ids back to the original objects. Without options and without `accept_new_options`, it disables the widget and defaults the placeholder to "No options to select".
+- `__init__.py` defines `listview(...)` and declares the component on its first call (`_get_component`). **Never declare it at import time:** outside a Streamlit runtime the declaration raises `StreamlitAPIException`, and an app's tests import the package without a runtime. It checks the parameters first (`_validate_text_params`, `_validate_modes_and_sizes`, `_validate_flags`, `_validate_groups_and_order`, `_validate_callables`). `listview()` then normalizes and sorts the options, resolves the defaults (`_resolve_default_ids`), reads a keyed instance's persisted selection (`_persisted_selection`), ships a `data` dict to the frontend and maps the returned ids back to the original objects. Without options and without `accept_new_options`, it disables the widget and defaults the placeholder to the text `no_options`.
 - `_options.py` holds the option rules: the id gate and row identity (`_validate_id`, `_id_key`); `normalize_options` (id, label, group and disabled validation, and the collision guard); the label (`_is_usable_label`, `_label_for`); new entries (`_parse_new_int_id`, `new_option_kind`, `_new_entry`); `map_selection` (ids to original objects); and `sort_items`.
+- `_texts.py` holds the texts the widget shows: `ENGLISH_TEXTS`, the checks (`validate_texts`), the order of precedence (`resolve_text`), the texts that ship as `data["texts"]` (`payload_texts`), and the public `pick_texts` and `ListviewTexts`.
 - `testing.py` is the public test helper for apps (`get_listview`, `ListviewElement`, `Option`). It uses public `AppTest` API only and writes the selection to `at.session_state[key]`. It refuses only the selections that `docs/superpowers/specs/2026-11-22-apptest-support-design.md` lists, so a new frontend rule about what a user can select needs a refusal here too.
 - `pyproject.toml` ships in the wheel. Streamlit reads it at runtime to resolve the asset globs (`asset_dir = "frontend/build"`). Its `name` must equal the distribution name after PEP 503 normalization (root `CLAUDE.md`, *Architecture*).
 
 ## Parameters
 
 - **Every invalid argument raises `ValueError`, a wrong type included, never `TypeError`.** Callers catch `ValueError`, and the tests match on the message text, so the wording is part of the contract. For this reason ruff's `TRY004` is off for the package.
-- **`_validate_params` checks the type of every parameter that ships in `data`.** The frontend judges the flags by JavaScript truthiness (`enable_search="no"` turns the search on), a value that JSON cannot carry blanks the widget, and a non-`str` `label` breaks the render without a Python traceback.
+- **`listview()` checks the type of every parameter that ships in `data`.** The frontend judges the flags by JavaScript truthiness (`enable_search="no"` turns the search on), a value that JSON cannot carry blanks the widget, and a non-`str` `label` breaks the render without a Python traceback.
 - **It also checks `args` and `kwargs`, which never ship.** They reach `on_change` only when the user changes the selection, so a wrong type would surface at the first click. They take Streamlit's own shapes: `args` a tuple or a list, `kwargs` a dict with `str` keys. `None` means "not given"; an empty tuple or dict is valid.
+
+## Texts
+
+- **Python owns every visible English text.** `ENGLISH_TEXTS` is the only copy. `listview()` resolves each text and ships it, with the limit already in `max_selections_hint`; the frontend renders what arrives and holds no default. A new visible text needs a key in `ENGLISH_TEXTS`, `ListviewTexts` and `PAYLOAD_KEYS`, in the frontend's `ListviewTexts` (`types.ts`), in the README's table and in the demo's translations.
+- **A parameter wins over `texts`, and `texts` over English** (`resolve_text`). `None` means "not passed", so `search_placeholder=""` still empties the field.
+- **The limit goes in through `str.replace`, never `str.format`,** which would raise on any other brace of a custom text.
+- **`pick_texts` checks every dict of the table, not only the one it returns.** A developer with a German browser then sees the typo in the French texts.
 
 ## Ids
 

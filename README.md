@@ -165,7 +165,7 @@ def listview(
 | `max_selections`     | Cap on the multi-mode selection (single mode accepts `None` or `1`).                                                                 |
 | `select_all`         | Multi mode only: adds the Select all / Deselect all toggle.                                                                          |
 | `placeholder`        | Text shown instead of the list when `options` is empty; for the default, see [Options](#options).                                    |
-| `texts`              | The texts the widget shows, for another language or your own wording: a dict from text key to text; a missing key stays English.     |
+| `texts`              | Your own texts for the widget, in any language: a dict (see [Texts and languages](#texts-and-languages)); `None` = English.          |
 | `height`             | Height of the scrolling list in px (≥ 100); a pinned header and the add field add their own height.                                  |
 | `item_height`        | Minimum row height in px — a floor, rows still grow to fit their content; `None` = auto.                                             |
 | `content_font_size`  | Font size in px of rows and group headers; `None` = theme default.                                                                   |
@@ -318,6 +318,92 @@ st.session_state.fruit_last = fruit
 
 The flag matters: the rerun that changes the parameters calls no callback, yet its value can differ from the one before.
 
+### Texts and languages
+
+`texts` replaces the texts that the widget shows, for another language or for your own wording:
+
+```python
+listview(
+    "City",
+    ["Berlin", "Paris"],
+    accept_new_options=True,
+    texts={"add_option": "Add city"},
+    key="city",
+)
+```
+
+It takes a dict with any of these keys. A missing key keeps the English text.
+
+| Key                    | English text                                                                  | Where it shows                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `search_placeholder`   | "Search"                                                                      | In the empty search field.                                                                          |
+| `ungrouped_label`      | "Other"                                                                       | As the header of the options without a group.                                                       |
+| `no_options`           | "No options to select"                                                        | Instead of the list, when `options` is empty and `accept_new_options=False`.                        |
+| `add_option`           | "Add option"                                                                  | In the empty add field of `accept_new_options`. A screen reader speaks it as the name of the field. |
+| `select_all`           | "Select all"                                                                  | On the toggle of `select_all`.                                                                      |
+| `deselect_all`         | "Deselect all"                                                                | On the same toggle, once every option that it covers is selected.                                   |
+| `whole_number_hint`    | "Enter a whole number"                                                        | Below the add field, when all options are `int` and the user enters something else.                 |
+| `disabled_option_hint` | "That option is disabled"                                                     | Below the add field, when the user enters a disabled option.                                        |
+| `max_selections_hint`  | "You can only select up to {max_selections} options. Remove an option first." | Below the add field, when the selection is full. The number replaces `{max_selections}`.            |
+
+Your `max_selections_hint` has one form for every number, so choose a wording that suits 1 as well as 5: "Höchstens {max_selections} auswählbar" needs no plural.
+
+The texts render as plain text, not as Markdown. An unknown key and an empty text raise `ValueError`. A keyed widget keeps its selection when its texts change.
+
+To serve several languages, keep one dict per language and let `pick_texts` choose by the language of the user's browser:
+
+```python
+import streamlit as st
+from streamlit_listview import listview, pick_texts
+
+TEXTS = {
+    "de-DE": {
+        "search_placeholder": "Suchen",
+        "ungrouped_label": "Sonstige",
+        "no_options": "Keine Optionen verfügbar",
+        "add_option": "Option hinzufügen",
+        "select_all": "Alles auswählen",
+        "deselect_all": "Auswahl aufheben",
+        "whole_number_hint": "Nur ganze Zahlen eingeben",
+        "disabled_option_hint": "Diese Option steht nicht zur Wahl",
+        "max_selections_hint": "Höchstens {max_selections} auswählbar. Zuerst eine Option abwählen.",
+    },
+    "fr-FR": {"add_option": "Ajouter une option"},
+}
+
+cities = listview(
+    "City",
+    ["Berlin", "Paris"],
+    selection_mode="multi",
+    accept_new_options=True,
+    texts=pick_texts(TEXTS, st.context.locale),
+    key="cities",
+)
+```
+
+`pick_texts` ignores case and treats `_` as `-`. The first match decides:
+
+1. The key that equals the locale.
+2. The key that equals the locale without its last part, one part at a time: `zh-Hant-TW`, `zh-Hant`, `zh`.
+3. The first key of the same language: `de-AT` finds `de-DE`.
+
+Step 3 can pick a poor match: a `zh-TW` user, who reads Traditional Chinese, would get the Simplified Chinese of `zh-CN`. Add both keys.
+
+Without a match, `pick_texts` returns `None`, and the widget shows the English texts. To fall back to another language, add an empty dict for English, so that users who read English keep it:
+
+```python
+TEXTS = {"en": {}, "de-DE": {"add_option": "Option hinzufügen"}}
+texts = pick_texts(TEXTS, st.context.locale)
+if texts is None:  # neither English nor German
+    texts = TEXTS["de-DE"]
+```
+
+Three parameters win over `texts` when you pass them: `search_placeholder` over the key of the same name, `ungrouped_label` likewise, and `placeholder` over `no_options`.
+
+The translated `ungrouped_label` is the name of that header everywhere. To collapse its block, name the translated header in `collapsed_groups`, such as `["Sonstige"]`. A group of your own with that name joins the block.
+
+Three names that only a screen reader speaks stay English: "Search" for the search field, "Clear search" for its button, and "Help for" with the label for the help icon.
+
 ### Markdown (label & help)
 
 `label` and `help` render Markdown the way Streamlit's own widgets do:
@@ -327,7 +413,7 @@ The flag matters: the rerun that changes the parameters calls no callback, yet i
 
 > **Note:** Three Streamlit features are not supported. LaTeX/KaTeX (`$…$`) and the `rainbow` and `primary` colors (`:rainbow[…]`, `:primary-badge[…]` and the like) render as literal text. There is no `unsafe_allow_html`: raw HTML stays escaped.
 
-Only `label` and `help` render Markdown. Option labels, the labels `format_func` returns, group names and `ungrouped_label` render as plain text: the label `**Apple**` shows its asterisks.
+Only `label` and `help` render Markdown. Option labels, the labels `format_func` returns, group names, `ungrouped_label` and the entries of `texts` render as plain text: the label `**Apple**` shows its asterisks.
 
 ### Keyboard
 

@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "gif"))
 import push_gate
 import verify_wheel
 from scenarios import SCENARIOS
+from streamlit_listview._texts import ENGLISH_TEXTS
 
 
 def _first(pattern: str, text: str) -> str:
@@ -73,6 +74,13 @@ def test_readme_documents_every_public_param():
             f"README does not document the listview() parameter {name!r} "
             "(it must appear in backticks)"
         )
+
+
+def test_readme_documents_every_text_key():
+    section = README.split("### Texts and languages", 1)[1].split("\n### ", 1)[0]
+    for key, english in ENGLISH_TEXTS.items():
+        assert f"`{key}`" in section, key
+        assert english in section, english
 
 
 def test_readme_python_examples_compile():
