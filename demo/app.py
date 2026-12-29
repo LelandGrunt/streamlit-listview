@@ -854,7 +854,7 @@ def render_groups(cfg, ids, groups):
     cfg["collapsible_groups"] = st.toggle(
         "Collapsible groups",
         cfg["collapsible_groups"],
-        help="Let users collapse and expand each group header.",
+        help="Let users collapse and expand each group header. A double-click on a header toggles all groups.",
         key="cfg_collapsible",
     )
     collapse_disabled = not cfg["collapsible_groups"]

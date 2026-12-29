@@ -32,7 +32,7 @@ export interface GroupBlockProps {
   /** The row click handler; a stable identity, so the memoized rows bail out. */
   onItemClick: (id: Id) => void;
   /** A click on a header: opens or closes its group and focuses the header. */
-  onHeaderClick: (group: GroupKey) => void;
+  onHeaderClick: (group: GroupKey, header: HTMLElement) => void;
 }
 
 /**
@@ -126,7 +126,7 @@ export const GroupBlock: FC<GroupBlockProps> = ({
           // active.
           collapsed={!open}
           focused={focusedGroup === group.name}
-          onToggle={() => onHeaderClick(group.name)}
+          onToggle={(event) => onHeaderClick(group.name, event.currentTarget)}
         />
       )}
       {/* The rows' own element: the tree's role="group" one level

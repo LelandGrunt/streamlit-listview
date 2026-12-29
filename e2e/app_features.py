@@ -263,3 +263,25 @@ for name, tree in (("Long texts", False), ("Long texts in a tree", True)):
         )
 with st.container(width=180):
     listview("Long and empty", [], texts={"no_options": LONG_WORD}, key="long_empty")
+
+st.subheader("Toggle all groups")
+# Twelve groups of four rows: closed, their headers are still taller than the
+# frame, so the list can hold a header in place. The first row of each group
+# wraps, so the height the browser assumes for a group out of view is wrong.
+toggled = listview(
+    "Toggle all groups",
+    [
+        {
+            "id": f"{group}-{row}",
+            "label": f"Row {row}" if row else "A long label " * 12,
+            "group": f"Group {group:02}",
+        }
+        for group in range(1, 13)
+        for row in range(4)
+    ],
+    selection_mode="multi",
+    collapsible_groups=True,
+    height=300,
+    key="toggle_all",
+)
+st.text(f"toggle_all_echo={toggled!r}")

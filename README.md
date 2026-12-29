@@ -156,7 +156,7 @@ def listview(
 | `enable_search`      | Adds a search field that live-filters the list by label.                                                                             |
 | `pin_search`         | Keeps the search field in view while the list scrolls; requires `enable_search=True`.                                                |
 | `search_placeholder` | Placeholder text of the search field; `None` (the default) takes it from `texts`, or else shows "Search".                            |
-| `collapsible_groups` | Makes every group header a collapse/expand toggle.                                                                                   |
+| `collapsible_groups` | Makes every group header a collapse/expand toggle; a double-click toggles all groups.                                                |
 | `collapsed_groups`   | Groups that start collapsed: `["GroupA", ...]` or `"all"` (see [Collapsible groups](#collapsible-groups)).                           |
 | `ungrouped_label`    | Header of the options without a group, "Other" by default; a group of the same name shares it (see [Options](#options)).             |
 | `sort`               | Alphabetical ordering: `"items"`, `"groups"`, `"both"`, or `None` for input order (see [Sorting](#sorting)).                         |
@@ -233,6 +233,8 @@ By default (`sort=None`) the list keeps the order you pass, group by group: each
 ### Collapsible groups
 
 With `collapsible_groups=True` every group header becomes a toggle. `collapsed_groups` (`["GroupA", ...]` or `"all"`) is **initial state, applied per group the first time that group appears while `collapsible_groups=True`**. For the groups your options already contain, that is the mount. A group that arrives later, with options fetched asynchronously or loaded behind a button, gets its initial state on the rerun that first brings it in. Once a group has been seen, the user owns it: a `collapsed_groups` change on a keyed instance does not collapse it again; change the `key` to re-apply it (see [Keying](#keying)). Groups shown only while `collapsible_groups=False` do not count as seen, so enabling `collapsible_groups` later on a keyed instance applies `collapsed_groups` to them at that point.
+
+A double-click on a header opens or closes all groups. The first click toggles its group, and the second gives every other group the same state, also a group that the search hides. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Nothing in the widget shows this, so mention it in `help` when your list has many groups.
 
 The sharp edge of "per group": with `collapsed_groups="all"`, a **brand-new group that appears after mount starts collapsed**. If you append a group to a live list and want it open, name the groups explicitly instead of using `"all"`. A group that disappears and later comes back still counts as seen, so it returns **open** rather than collapsed a second time.
 

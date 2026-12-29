@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from e2e.conftest import echo, stext
 from e2e.test_accessibility import _violations
@@ -34,6 +34,7 @@ _INSTANCE_NAME = {
     "long_flat": "Long texts",
     "long_tree": "Long texts in a tree",
     "long_empty": "Long and empty",
+    "toggle_all": "Toggle all groups",
 }
 
 
@@ -370,6 +371,102 @@ def test_the_keyboard_opens_and_closes_a_group(page: Page):
     )
     page.keyboard.press("Enter")
     expect(root.get_by_text("Salmon")).to_be_visible()
+
+
+# Scrolls the list so that the clicked header stands where the test wants it.
+_PLACE_HEADER_JS = """(header, place) => {
+    const body = header.closest('.listview-body');
+    const block = header.closest('.listview-group');
+    if (place === 'stuck') {
+        body.scrollTop +=
+            block.getBoundingClientRect().top - body.getBoundingClientRect().top + 60;
+    } else if (place === 'end') {
+        body.scrollTop = body.scrollHeight;
+    }
+}"""
+
+# The list holds the clicked header in place for seven animation frames
+# (HOLD_FRAMES in useScrollToId.ts); ten let it finish.
+_SETTLE_JS = """async () => {
+    for (let frame = 0; frame < 10; frame += 1) {
+        await new Promise(requestAnimationFrame);
+    }
+}"""
+
+# Notes what each click hits before the listview handles it: a row, or a header
+# by its group's name.
+_LOG_HITS_JS = """() => {
+    window.hits = [];
+    window.addEventListener('click', event => {
+        const hit = event.composedPath()[0].closest('.listview-item, .listview-group-header');
+        window.hits.push(
+            hit.matches('.listview-item')
+                ? 'row'
+                : hit.querySelector('.listview-group-header__name').textContent
+        );
+    }, true);
+}"""
+
+
+def _top(header: Locator) -> float:
+    box = header.bounding_box()
+    assert box is not None
+    return box["y"]
+
+
+def _double_click(page: Page, header: Locator) -> None:
+    """A double-click with the mouse. Both clicks go to the point where the
+    header stood, wherever the first click moves it, as a user's do."""
+    box = header.bounding_box()
+    assert box is not None
+    page.mouse.dblclick(box["x"] + 60, box["y"] + box["height"] / 2)
+    page.evaluate(_SETTLE_JS)
+
+
+@pytest.mark.parametrize(
+    ("group", "place", "second_hit"),
+    [
+        ("Group 01", "top", "Group 01"),
+        ("Group 03", "stuck", "Group 04"),
+        ("Group 12", "end", "row"),
+    ],
+)
+def test_a_double_click_on_a_header_toggles_all_groups(
+    page: Page, group: str, place: str, second_hit: str
+):
+    # The first click closes the group, which can bring another header or a row
+    # under the pointer. Neither may take the second click.
+    root = _root(page, "toggle_all")
+    header = _header(root, group)
+    closed = root.locator('[aria-level="1"][aria-expanded="false"]')
+    opened = root.locator('[aria-level="1"][aria-expanded="true"]')
+    root.scroll_into_view_if_needed()
+    expect(opened).to_have_count(12)
+    header.evaluate(_PLACE_HEADER_JS, place)
+    page.evaluate(_SETTLE_JS)
+    page.evaluate(_LOG_HITS_JS)
+
+    before = _top(header)
+    _double_click(page, header)
+    assert page.evaluate("window.hits") == [group, second_hit]
+    expect(closed).to_have_count(12)
+    expect(header).to_be_in_viewport()
+    if place != "end":  # there the closed list is too short to hold the place
+        assert _top(header) == pytest.approx(before, abs=2)
+
+    before = _top(header)
+    _double_click(page, header)
+    expect(opened).to_have_count(12)
+    assert _top(header) == pytest.approx(before, abs=2)
+
+    expect(echo(page, "toggle_all")).to_have_text("toggle_all_echo=[]")
+    marked = header.evaluate(
+        """header => {
+            const root = header.getRootNode();
+            return String(root.getSelection ? root.getSelection() : getSelection());
+        }"""
+    )
+    assert marked == ""
 
 
 def test_search_overrides_collapse(page: Page):

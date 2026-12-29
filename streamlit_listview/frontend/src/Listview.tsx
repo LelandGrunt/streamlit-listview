@@ -18,11 +18,11 @@ import { useResetChunkHeights } from "./hooks/useResetChunkHeights";
 import { useNewOptionRows } from "./hooks/useNewOptionRows";
 import { useAddNewOption } from "./hooks/useAddNewOption";
 import { useGroupCollapse } from "./hooks/useGroupCollapse";
+import { useHeaderClicks } from "./hooks/useHeaderClicks";
 import { useRenderBlocks } from "./hooks/useRenderBlocks";
 import { useSelectAll } from "./hooks/useSelectAll";
 import { useScrollToGroup, useScrollToId } from "./hooks/useScrollToId";
 import { useLatestRequest } from "./hooks/useLatestRequest";
-import type { GroupKey } from "./hooks/useCollapse";
 import { reuseUnchangedItems } from "./utils/items";
 
 export interface ListviewProps {
@@ -290,11 +290,16 @@ export const Listview: FC<ListviewProps> = ({
   }, []);
 
   // A click on a header opens or closes its group and, like a click on a row,
-  // moves the keyboard focus there, so the arrows resume from the header.
-  const onHeaderClick = (group: GroupKey) => {
-    nav.setFocusToGroup(group);
-    collapse.toggle(group);
-  };
+  // moves the keyboard focus there, so the arrows resume from the header. A
+  // double-click opens or closes every group.
+  const { onHeaderClick, onMouseDownCapture, onClickCapture } = useHeaderClicks(
+    {
+      bodyRef,
+      collapse,
+      setFocusToGroup: nav.setFocusToGroup,
+      scrollToGroup,
+    },
+  );
 
   const onAddNewOption = useAddNewOption({
     widgetDisabled,
@@ -384,7 +389,11 @@ export const Listview: FC<ListviewProps> = ({
         bodyRef={bodyRef}
         listboxRef={listboxRef}
         widgetDisabled={widgetDisabled}
-        onBodyClick={onBodyClick}
+        mouseHandlers={{
+          onClick: onBodyClick,
+          onMouseDownCapture,
+          onClickCapture,
+        }}
         enableSearch={data.enable_search}
         pinSearch={data.pin_search}
         searchField={searchField}

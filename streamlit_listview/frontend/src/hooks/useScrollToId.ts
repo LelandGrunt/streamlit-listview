@@ -25,6 +25,16 @@ const FORGET_WAIT_FRAMES = 4;
 const STYLE_WAIT_FRAMES = 600;
 
 /**
+ * How many more frames useScrollToGroup holds a header at its `offset`. The
+ * browser sizes a skipped chunk by an estimate (listview.css) and renders it a
+ * frame after the scroll brings it into view. With labels of uneven height it
+ * then changes its size and moves the header, and the correction can bring the
+ * next chunk into view. The bound keeps the hold from fighting the user's own
+ * scrolling: six frames are 0.1 seconds at 60 Hz.
+ */
+const HOLD_FRAMES = 6;
+
+/**
  * True once listview.css applies to the list: it makes the body a scroll
  * container (overflow-y: auto), and until then the computed value is the
  * initial `visible`. Before that the rows are unstyled and a scrollTop written
@@ -219,6 +229,35 @@ export function useScrollToId(
 }
 
 /**
+ * Scrolls `body` once to a group's header: with `offset`, so that the header
+ * shows that many px below the frame's top; without it, only as far as needed
+ * to bring the header into the frame. A group that a rerun took away scrolls
+ * nothing.
+ */
+function scrollToHeader(
+  body: HTMLElement,
+  group: GroupKey,
+  offset: number | undefined,
+): void {
+  const block = findNode(body, groupDomId(group), ".listview-group");
+  if (block === null) {
+    return;
+  }
+  const header = (
+    block.firstElementChild as HTMLElement
+  ).getBoundingClientRect().height;
+  const box = block.getBoundingClientRect();
+  const top = contentTop(body, box);
+  if (offset !== undefined) {
+    body.scrollTop = top - offset;
+  } else if (top + header > body.scrollTop + body.clientHeight) {
+    body.scrollTop = top + header - body.clientHeight;
+  } else if (top + box.height - header < body.scrollTop) {
+    body.scrollTop = top;
+  }
+}
+
+/**
  * A header the keyboard lands on, scrolled into view. The header is sticky:
  * it shows at the top of the frame while any row of its group does, so only
  * a group wholly outside the frame needs a scroll. A group below comes in by
@@ -226,39 +265,36 @@ export function useScrollToId(
  * comes back to the frame's top, header and first rows. Measured from the
  * group's block, which is not sticky. The list body only, as in useScrollToId.
  *
- * It scrolls in its first frame, so no later request can overtake it; it only
- * starts a request with the `beginRequest` useScrollToId gets, so a row
- * request still waiting for its chunk gives up.
+ * With `offset`, the header goes to that many px below the frame's top instead,
+ * as far as the list can scroll: a double-click on a header opens or closes
+ * every group, and the header stays under the pointer (useHeaderClicks). The
+ * scroll repeats for HOLD_FRAMES more frames, because the rows it brings into
+ * view above the header take their real height only then.
+ *
+ * It starts a request with the `beginRequest` useScrollToId gets, so a row
+ * request still waiting for its chunk gives up, and a held header gives way to
+ * the next scroll.
  */
 export function useScrollToGroup(
   bodyRef: RefObject<HTMLDivElement | null>,
   beginRequest: () => () => boolean,
-): (group: GroupKey) => void {
+): (group: GroupKey, offset?: number) => void {
   return useCallback(
-    (group: GroupKey) => {
-      beginRequest();
-      requestAnimationFrame(() => {
+    (group: GroupKey, offset?: number) => {
+      const isLatest = beginRequest();
+      const attempt = (framesLeft: number): void => {
         const body = bodyRef.current;
-        // Unreachable in practice: it guards an unmount racing the rAF.
-        /* v8 ignore next 3 */
-        if (!body) {
+        // The list unmounted, or a later request took over.
+        if (!body || !isLatest()) {
           return;
         }
-        const block = findNode(body, groupDomId(group), ".listview-group");
-        if (block === null) {
-          return; // a rerun took the group away before this frame
+        scrollToHeader(body, group, offset);
+        if (framesLeft > 0) {
+          requestAnimationFrame(() => attempt(framesLeft - 1));
         }
-        const header = (
-          block.firstElementChild as HTMLElement
-        ).getBoundingClientRect().height;
-        const box = block.getBoundingClientRect();
-        const top = contentTop(body, box);
-        if (top + header > body.scrollTop + body.clientHeight) {
-          body.scrollTop = top + header - body.clientHeight;
-        } else if (top + box.height - header < body.scrollTop) {
-          body.scrollTop = top;
-        }
-      });
+      };
+      const frames = offset === undefined ? 0 : HOLD_FRAMES;
+      requestAnimationFrame(() => attempt(frames));
     },
     [bodyRef, beginRequest],
   );

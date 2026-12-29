@@ -322,6 +322,211 @@ describe("Listview", () => {
 
 // ── Task 9: search, collapse, new options, Escape, jump-to-default ──────────
 
+describe("a double-click on a header", () => {
+  // The first click toggles its group. That can move another header, a row or
+  // the search field under the pointer, so the second click may hit any of them.
+  function setup(overrides: Partial<ListviewData> = {}) {
+    const setStateValue = vi.fn();
+    const data = makeData({
+      collapsible_groups: true,
+      selection_mode: "multi",
+      ...overrides,
+    });
+    const view = render(<Listview data={data} setStateValue={setStateValue} />);
+    return { ...view, data, setStateValue };
+  }
+  /** A press and a click with the click count the browser gives both. */
+  function click(target: Element, detail: number) {
+    fireEvent.mouseDown(target, { detail });
+    fireEvent.click(target, { detail });
+  }
+  function doubleClick(first: Element, second: Element = first) {
+    click(first, 1);
+    click(second, 2);
+  }
+  /** aria-expanded of every group, in the order they render. */
+  const expanded = () =>
+    screen
+      .getAllByTestId("stListviewGroup")
+      .map((h) =>
+        h.closest('[role="treeitem"]')?.getAttribute("aria-expanded"),
+      );
+
+  it("closes every group, and another one opens them again", () => {
+    setup();
+    doubleClick(groupHeader("Fruit"));
+    expect(expanded()).toEqual(["false", "false"]);
+    doubleClick(groupHeader("Fruit"));
+    expect(expanded()).toEqual(["true", "true"]);
+  });
+
+  it("gives the other groups the state of the clicked one", () => {
+    setup({ collapsed_groups: ["Fruit"] });
+    doubleClick(groupHeader("Fruit"));
+    expect(expanded()).toEqual(["true", "true"]);
+  });
+
+  it("closes the block without a group too", () => {
+    setup({
+      items: [
+        { id: "a", label: "Apple", group: "Fruit" },
+        { id: "c", label: "Carrot", group: "Veg" },
+        { id: "s", label: "Salt" },
+      ],
+    });
+    doubleClick(groupHeader("Fruit"));
+    expect(expanded()).toEqual(["false", "false", "false"]);
+  });
+
+  it("belongs to the first header when the second click hits another", () => {
+    setup();
+    doubleClick(groupHeader("Fruit"), groupHeader("Veg"));
+    expect(expanded()).toEqual(["false", "false"]);
+    expect(screen.getByRole("tree")).toHaveAttribute(
+      "aria-activedescendant",
+      groupItem("Fruit").id,
+    );
+  });
+
+  it("selects no row when the second click hits one", () => {
+    const { setStateValue } = setup();
+    doubleClick(groupHeader("Fruit"), rowFor("Carrot"));
+    expect(expanded()).toEqual(["false", "false"]);
+    expect(setStateValue).not.toHaveBeenCalled();
+  });
+
+  it("closes every group when the second click hits the search field", () => {
+    setup({ enable_search: true });
+    doubleClick(groupHeader("Fruit"), screen.getByTestId("stListviewSearch"));
+    expect(expanded()).toEqual(["false", "false"]);
+  });
+
+  it("suppresses the browser's default for the second press only", () => {
+    // The default marks a word of the header and moves the focus into a search
+    // field under the pointer.
+    setup();
+    const header = groupHeader("Fruit");
+    expect(fireEvent.mouseDown(header, { detail: 1 })).toBe(true);
+    fireEvent.click(header, { detail: 1 });
+    expect(fireEvent.mouseDown(header, { detail: 2 })).toBe(false);
+  });
+
+  it("starts a new pair with the third click", () => {
+    setup();
+    const header = groupHeader("Fruit");
+    doubleClick(header);
+    click(header, 3);
+    expect(expanded()).toEqual(["true", "false"]);
+  });
+
+  it("changes the groups that a search hides", () => {
+    setup({ enable_search: true });
+    const search = screen.getByTestId("stListviewSearch");
+    fireEvent.change(search, { target: { value: "apple" } });
+    expect(expanded()).toEqual(["true"]);
+    doubleClick(groupHeader("Fruit"));
+    fireEvent.change(search, { target: { value: "" } });
+    expect(expanded()).toEqual(["false", "false"]);
+  });
+
+  it.each([
+    ["two separate clicks", 1],
+    ["two clicks without a count, as element.click() sends them", 0],
+  ])("toggles one group twice for %s", (_name, detail) => {
+    setup();
+    click(groupHeader("Fruit"), detail);
+    expect(expanded()).toEqual(["false", "true"]);
+    click(groupHeader("Fruit"), detail);
+    expect(expanded()).toEqual(["true", "true"]);
+  });
+
+  it("closes the remaining groups when a rerun removes the clicked one", () => {
+    const veg = { id: "c", label: "Carrot", group: "Veg" };
+    const fish = { id: "t", label: "Tuna", group: "Fish" };
+    const { data, rerender, setStateValue } = setup({
+      items: [{ id: "a", label: "Apple", group: "Fruit" }, veg, fish],
+    });
+    click(groupHeader("Fruit"), 1);
+    rerender(
+      <Listview
+        data={{ ...data, items: [veg, fish] }}
+        setStateValue={setStateValue}
+      />,
+    );
+    click(groupHeader("Veg"), 2);
+    expect(expanded()).toEqual(["false", "false"]);
+  });
+
+  describe("the place of the clicked header", () => {
+    const { nextFrame, pending } = queueFrames();
+
+    /** Double-clicks Veg's header, which shows at `headerTop` in the frame. */
+    function clickVeg(headerTop: number) {
+      const { container, unmount } = setup();
+      const body = container.querySelector(".listview-body") as HTMLElement;
+      body.getBoundingClientRect = () => ({ top: 0, height: 100 }) as DOMRect;
+      const header = groupHeader("Veg");
+      header.getBoundingClientRect = () =>
+        ({ top: headerTop, height: 30 }) as DOMRect;
+      /** Puts Veg's block `top` px into the content. */
+      const place = (top: number) => {
+        groupItem("Veg").getBoundingClientRect = () =>
+          ({ top: top - body.scrollTop, height: 30 }) as DOMRect;
+      };
+      doubleClick(header);
+      return { body, place, unmount };
+    }
+
+    it.each([
+      ["stays", 40, 460],
+      [
+        "is the frame's top when the next group had pushed it half out",
+        -10,
+        500,
+      ],
+    ])("%s", (_name, headerTop, scrollTop) => {
+      const { body, place } = clickVeg(headerTop);
+      place(500);
+      nextFrame();
+      expect(body.scrollTop).toBe(scrollTop);
+    });
+
+    it("holds while the rows above it take their real height", () => {
+      // A chunk the browser skipped has an estimated height. It takes its real
+      // one a frame after the scroll brings it into view.
+      const { body, place } = clickVeg(40);
+      place(500);
+      nextFrame();
+      place(300);
+      nextFrame();
+      expect(body.scrollTop).toBe(260);
+      for (let frame = 0; frame < 10; frame += 1) {
+        nextFrame();
+      }
+      expect(pending()).toBe(0);
+    });
+
+    it("holds nothing once the list has unmounted", () => {
+      const { place, unmount } = clickVeg(40);
+      place(500);
+      nextFrame();
+      unmount();
+      nextFrame();
+      expect(pending()).toBe(0);
+    });
+
+    it("gives way to a later scroll", () => {
+      const { body, place } = clickVeg(40);
+      place(500);
+      nextFrame();
+      fireEvent.keyDown(screen.getByRole("tree"), { key: "Home" });
+      body.scrollTop = 0;
+      nextFrame();
+      expect(body.scrollTop).toBe(0);
+    });
+  });
+});
+
 function baseData(overrides: Partial<ListviewData> = {}): ListviewData {
   return makeData({
     label: "L",

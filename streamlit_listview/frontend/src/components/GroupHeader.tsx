@@ -1,4 +1,4 @@
-import type { FC } from "react";
+import type { FC, MouseEvent } from "react";
 
 export interface GroupHeaderProps {
   /** Group name; rendered as plain text. */
@@ -12,7 +12,7 @@ export interface GroupHeaderProps {
   /** The tree's keyboard focus is on this header (only when collapsible). */
   focused?: boolean;
   /** Toggle handler (only when collapsible). */
-  onToggle?: () => void;
+  onToggle?: (event: MouseEvent<HTMLDivElement>) => void;
 }
 
 /**

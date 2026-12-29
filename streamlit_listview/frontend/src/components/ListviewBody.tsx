@@ -13,11 +13,14 @@ export interface ListviewBodyProps {
   bodyRef: RefObject<HTMLDivElement | null>;
   listboxRef: RefObject<HTMLDivElement | null>;
   widgetDisabled: boolean;
-  /**
-   * A click on the body's own empty space (Listview's `onBodyClick`). Not
-   * attached while the widget is disabled.
-   */
-  onBodyClick: (event: MouseEvent<HTMLDivElement>) => void;
+  /** The scroll frame's mouse handlers. Not attached while the widget is disabled. */
+  mouseHandlers: {
+    /** A click on the body's own empty space (Listview's `onBodyClick`). */
+    onClick: (event: MouseEvent<HTMLDivElement>) => void;
+    /** These two take the second click of a double-click on a header (`useHeaderClicks`). */
+    onMouseDownCapture: (event: MouseEvent<HTMLDivElement>) => void;
+    onClickCapture: (event: MouseEvent<HTMLDivElement>) => void;
+  };
   enableSearch: boolean;
   pinSearch: boolean;
   /** The search field element (null when search is off); it renders here while not pinned. */
@@ -62,7 +65,7 @@ export const ListviewBody: FC<ListviewBodyProps> = ({
   bodyRef,
   listboxRef,
   widgetDisabled,
-  onBodyClick,
+  mouseHandlers,
   enableSearch,
   pinSearch,
   searchField,
@@ -77,7 +80,7 @@ export const ListviewBody: FC<ListviewBodyProps> = ({
   <div
     className="listview-body"
     ref={bodyRef}
-    onClick={widgetDisabled ? undefined : onBodyClick}
+    {...(widgetDisabled ? undefined : mouseHandlers)}
   >
     {enableSearch && !pinSearch && searchField}
 

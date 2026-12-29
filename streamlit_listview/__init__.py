@@ -586,7 +586,9 @@ def listview(
 
     collapsible_groups : bool
         Whether a click on a group header, or the right and left arrow keys,
-        opens and closes the group. The default is ``False``.
+        opens and closes the group. A double-click on a header, or Shift with
+        the right or left arrow key, opens or closes all groups. The default is
+        ``False``.
 
     collapsed_groups : list of str, "all", or None
         The groups that start collapsed while ``collapsible_groups=True``: a

@@ -8,6 +8,7 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 
 - **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers nine texts, among them the add field, the Select all toggle and the three hints below the add field. A missing key keeps the English text. The type `ListviewTexts` names the keys for editors and type checkers. See [Texts and languages](README.md#texts-and-languages).
 - **`pick_texts` picks the texts for the user's language.** `texts=pick_texts(TEXTS, st.context.locale)` takes the best match from a dict keyed by locale: a user with `de-AT` gets the texts of `de-DE`. Without a match the listview stays English.
+- **A double-click on a group header opens or closes all groups.** With `collapsible_groups=True`, the first click toggles its group as before, and the second gives every other group the same state. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Before, the second click could hit another header, or select a row that had moved under the pointer. See [Collapsible groups](README.md#collapsible-groups).
 - The demo switches the listview's texts between English, German and French, in the **Behavior** section.
 
 ### Changed
