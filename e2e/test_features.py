@@ -31,6 +31,9 @@ _INSTANCE_NAME = {
     "german": "German texts",
     "long_word": "One long word",
     "toggle_alone": "Toggle alone",
+    "long_flat": "Long texts",
+    "long_tree": "Long texts in a tree",
+    "long_empty": "Long and empty",
 }
 
 
@@ -254,6 +257,42 @@ def test_a_click_on_a_toggle_without_a_search_field_moves_nothing(page: Page):
     # The room for the other label is no part of the look: the hover tint ends
     # 0.5rem past the one-line label. A label that wraps fills the frame.
     assert abs(before["tints"][0]["right"] - before["label"]["right"] - 8) < 1, before
+
+
+@pytest.mark.parametrize(
+    ("instance", "part"),
+    [
+        ("long_flat", ".listview-group-header__name"),
+        ("long_flat", ".listview-new-option__hint"),
+        ("long_tree", ".listview-group-header__name"),
+        ("long_empty", ".listview-placeholder"),
+    ],
+)
+def test_a_word_wider_than_the_frame_stays_inside(page: Page, instance: str, part: str):
+    # A German compound has no space to break at. It ran out of the frame, or
+    # made the body scroll sideways.
+    root = _root(page, instance)
+    if part == ".listview-new-option__hint":
+        field = root.get_by_test_id("stListviewNewOption")
+        field.fill("Stone")
+        field.press("Enter")
+    text = root.locator(part).filter(has_text="Listeneintrag")
+    expect(text).to_have_text("Listeneintragsgesamtauswahlaufhebung")
+    layout = text.evaluate(
+        """part => {
+            const root = part.closest('[data-testid="stListview"]');
+            const body = root.querySelector('.listview-body');
+            const text = document.createRange();
+            text.selectNodeContents(part);
+            return {
+                frame: body.getBoundingClientRect().right,
+                text: text.getBoundingClientRect().right,
+                body: [body.scrollWidth, body.clientWidth],
+            };
+        }"""
+    )
+    assert layout["text"] <= layout["frame"], layout
+    assert layout["body"][0] <= layout["body"][1], layout
 
 
 def test_a_listview_shows_the_texts_it_is_given(page: Page):

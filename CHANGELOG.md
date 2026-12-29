@@ -6,7 +6,7 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 
 ### Added
 
-- **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers nine texts, among them the add field, the Select all toggle and the three hints below the add field. A missing key keeps the English text. See [Texts and languages](README.md#texts-and-languages).
+- **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers nine texts, among them the add field, the Select all toggle and the three hints below the add field. A missing key keeps the English text. The type `ListviewTexts` names the keys for editors and type checkers. See [Texts and languages](README.md#texts-and-languages).
 - **`pick_texts` picks the texts for the user's language.** `texts=pick_texts(TEXTS, st.context.locale)` takes the best match from a dict keyed by locale: a user with `de-AT` gets the texts of `de-DE`. Without a match the listview stays English.
 - The demo switches the listview's texts between English, German and French, in the **Behavior** section.
 
@@ -15,6 +15,10 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 - **The header with a pinned search field fits a toggle label of any length.** With `pin_search=True` and `select_all=True`, a longer label moves to its own line below the field instead of taking the field's room. The toggle now always takes the width of its longer label, so a click no longer moves the field's edge. In English the field is therefore about 15 px narrower while the toggle reads "Select all". On a line of its own, the toggle stands at the right edge instead of the left.
 - **`search_placeholder` and `ungrouped_label` default to `None`.** The listview still shows "Search" and "Other" unless `texts` replaces them.
 - **The bundled JavaScript libraries move to their newest patch releases.** The listview looks and behaves as before. For maintainers: the development tools move to their newest releases too, among them vitest 5.1, vite 8.4, TypeScript 7.1, axe-core 4.14, Playwright 1.66, ruff 0.17.8, ty 1.5 and uv 0.14, and `uv.lock` pins Streamlit 1.69. vitest 5 drops `--outputJson` and `--compare`; BENCHMARKS.md describes how to save and compare results now.
+
+### Fixed
+
+- **A word wider than the listview breaks** in a group header, in the text of an empty list and in the hint below the add field. Before, a long group name or `placeholder` made the list scroll sideways.
 
 ## [1.2.0] - 2026-11-25
 

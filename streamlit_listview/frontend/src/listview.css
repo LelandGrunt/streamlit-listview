@@ -225,6 +225,18 @@
   border-color: var(--st-primary-color, #ff4b4b);
 }
 
+/* The caller's texts and group names can hold a word wider than the frame, such
+   as a German compound. It breaks instead of running out of the footer or making
+   the body scroll sideways. The name of a group header only, not the header: its
+   count would break too, because "anywhere" lets a flex item shrink. */
+:is(
+  .listview-placeholder,
+  .listview-group-header__name,
+  .listview-new-option__hint
+) {
+  overflow-wrap: anywhere;
+}
+
 /* Empty-state placeholder text. */
 .listview-placeholder {
   padding: 0.75rem 0.75rem;

@@ -245,3 +245,21 @@ with st.container(width=140):
         texts=GERMAN,
         key="toggle_alone",
     )
+# The same long word in the texts that show outside the header. The flat list has
+# a static group header, the tree one that collapses.
+LONG_WORD = "Listeneintragsgesamtauswahlaufhebung"
+for name, tree in (("Long texts", False), ("Long texts in a tree", True)):
+    with st.container(width=180):
+        listview(
+            name,
+            [
+                {"id": "apple", "label": "Apple", "group": "Fruit"},
+                {"id": "stone", "label": "Stone", "disabled": True},
+            ],
+            collapsible_groups=tree,
+            accept_new_options=True,
+            texts={"ungrouped_label": LONG_WORD, "disabled_option_hint": LONG_WORD},
+            key="long_tree" if tree else "long_flat",
+        )
+with st.container(width=180):
+    listview("Long and empty", [], texts={"no_options": LONG_WORD}, key="long_empty")

@@ -37,7 +37,7 @@ LISTVIEW_COUNTS = {
     # search, pinned, collapsible, jump, newopt, newopt_int, selectall, sorted,
     # groupednew, the three narrow ones (in-flow, pinned, pinned + select all),
     # a wide pinned + select all, German texts and one long word
-    "app_features.py": 16,
+    "app_features.py": 19,
     "app_remount.py": 1,  # keyed single that moves between sidebar and main
     "app_on_change.py": 1,  # the README's recipe for user input only
     "app_jump_remount.py": 1,  # a keyed list whose key carries its default
