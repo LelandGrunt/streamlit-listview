@@ -246,6 +246,8 @@ export const Listview: FC<ListviewProps> = ({
     nodes: navNodes,
     onSelect,
     onToggleGroup: collapse.toggle,
+    onSetAllGroups: asTree ? collapse.setAll : undefined,
+    searching: isFiltering,
     onSlash: data.enable_search ? onSlash : undefined,
     onEscape,
     // Keyboard focus is virtual (aria-activedescendant), and browsers only

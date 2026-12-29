@@ -28,6 +28,8 @@ export interface UseCollapseResult {
   toggle: (key: GroupKey) => void;
   /** Opens a group and counts it as seen (see the callback). */
   expand: (key: GroupKey) => void;
+  /** Closes (`true`) or opens (`false`) every group present now. */
+  setAll: (collapsed: boolean) => void;
 }
 
 /**
@@ -183,11 +185,16 @@ export function useCollapse(args: UseCollapseArgs): UseCollapseResult {
     [collapsibleGroups],
   );
 
+  const setAll = useCallback(
+    (close: boolean) => setCollapsed(new Set(close ? groupKeys : [])),
+    [groupKeys],
+  );
+
   // Stable object identity (members are themselves stable unless their inputs
   // change), so consumers that memoize off `collapse` (e.g. the container's
   // focusableItems) are not invalidated on every render.
   return useMemo(
-    () => ({ isCollapsed, toggle, expand }),
-    [isCollapsed, toggle, expand],
+    () => ({ isCollapsed, toggle, expand, setAll }),
+    [isCollapsed, toggle, expand, setAll],
   );
 }

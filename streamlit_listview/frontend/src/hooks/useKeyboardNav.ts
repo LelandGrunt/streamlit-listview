@@ -41,6 +41,16 @@ export interface UseKeyboardNavArgs {
    * header, ArrowLeft on an open one. Optional.
    */
   onToggleGroup?: ((group: GroupKey) => void) | undefined;
+  /**
+   * Closes (`true`) or opens (`false`) every group: Shift+ArrowLeft and
+   * Shift+ArrowRight. Without it, both act as the plain arrow keys. Optional.
+   */
+  onSetAllGroups?: ((collapsed: boolean) => void) | undefined;
+  /**
+   * True while a search shows the rows of closed groups too, so closing the
+   * groups hides no row. Optional.
+   */
+  searching?: boolean;
   /** "/" pressed in the listbox (e.g. focus the search field). Optional. */
   onSlash?: (() => void) | undefined;
   /** Escape pressed in the listbox (e.g. clear search then selection). Optional. */
@@ -140,19 +150,37 @@ function arrowRight(nodes: NavNode[], current: number): Action | undefined {
     : { type: "move", index: current + 1 };
 }
 
+/** The index of the closest header at `current` or above it, or -1. */
+function headerAt(nodes: NavNode[], current: number): number {
+  let index = current;
+  while (index >= 0 && !(elementAt(nodes, index) instanceof GroupNode)) {
+    index -= 1;
+  }
+  return index;
+}
+
 /** ArrowLeft: close an open header; on a row, step to its header. */
 function arrowLeft(nodes: NavNode[], current: number): Action | undefined {
   const node = elementAt(nodes, current);
   if (node instanceof GroupNode) {
     return node.expanded ? { type: "toggle", group: node.group } : undefined;
   }
-  // A list without headers walks to the top and finds none.
-  for (let index = current - 1; index >= 0; index -= 1) {
-    if (elementAt(nodes, index) instanceof GroupNode) {
-      return { type: "move", index };
-    }
+  // A list without headers has none above the row.
+  const index = headerAt(nodes, current);
+  return index < 0 ? undefined : { type: "move", index };
+}
+
+/**
+ * Whether the key closes (true) or opens (false) every group; undefined for
+ * any other key.
+ */
+function allGroupsKey(
+  event: KeyboardEvent<HTMLDivElement>,
+): boolean | undefined {
+  if (event.shiftKey && event.key === "ArrowLeft") {
+    return true;
   }
-  return undefined;
+  return event.shiftKey && event.key === "ArrowRight" ? false : undefined;
 }
 
 /** What `key` does with the focus at `current`; undefined leaves the key alone. */
@@ -186,6 +214,8 @@ function actionFor(
  * are nodes too: ArrowRight opens a closed header or steps into an open one,
  * ArrowLeft closes an open header or steps from a row to its header, and
  * Enter/Space on a header opens or closes it (the WAI-ARIA Tree View keys).
+ * Shift+ArrowLeft closes every group and Shift+ArrowRight opens them all; the
+ * focus leaves a row for its header when the closing hides that row.
  *
  * Focus is stored as the focused row's **id**, or the focused header's group,
  * and the position in `focusable` is derived from it while rendering. Storing
@@ -210,6 +240,8 @@ export function useKeyboardNav({
   nodes,
   onSelect,
   onToggleGroup,
+  onSetAllGroups,
+  searching = false,
   onSlash,
   onEscape,
   scrollToId,
@@ -328,6 +360,20 @@ export function useKeyboardNav({
     [moveFocusTo, onSelect, onToggleGroup],
   );
 
+  // After every group closed or opened: the focus leaves a row that the closing
+  // hides for the row's header. The rows around the focus come and go, so the
+  // list scrolls to the focused node also when the focus stays on it.
+  const refocus = useCallback(
+    (collapsed: boolean, current: number) => {
+      const hidesRows = collapsed && !searching;
+      const target = hidesRows ? headerAt(focusable, current) : current;
+      if (target >= 0) {
+        moveFocusTo(target);
+      }
+    },
+    [focusable, moveFocusTo, searching],
+  );
+
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       if (event.key === "/" || event.key === "Escape") {
@@ -342,13 +388,21 @@ export function useKeyboardNav({
         return;
       }
       // -1 when nothing is focused *or* the focused node is currently hidden.
-      const action = actionFor(event.key, focusable, indexOf(focusRef.current));
+      const current = indexOf(focusRef.current);
+      const collapsed = allGroupsKey(event);
+      if (onSetAllGroups && collapsed !== undefined) {
+        event.preventDefault();
+        onSetAllGroups(collapsed);
+        refocus(collapsed, current);
+        return;
+      }
+      const action = actionFor(event.key, focusable, current);
       if (action !== undefined) {
         event.preventDefault();
         perform(action);
       }
     },
-    [focusable, indexOf, perform, onSlash, onEscape],
+    [focusable, indexOf, perform, onSetAllGroups, refocus, onSlash, onEscape],
   );
 
   return { focusedId, focusedGroup, onKeyDown, setFocusToId, setFocusToGroup };

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { useCollapse, type GroupKey } from "./useCollapse";
 
 const NAMES = ["Fruit", "Vegetable"];
+const KEYS: GroupKey[] = ["Fruit", "Vegetable", null];
 
 describe("useCollapse", () => {
   it("nothing is collapsed when collapsibleGroups is false (even if collapsedGroups set)", () => {
@@ -309,6 +310,37 @@ describe("useCollapse", () => {
     act(() => result.current.expand(null));
     rerender({ collapsibleGroups: true, groupKeys: ["Fruit", null] });
     expect(result.current.isCollapsed(null)).toBe(true);
+  });
+
+  it("setAll closes and opens every group, the block without one included", () => {
+    const { result } = renderHook(() =>
+      useCollapse({
+        collapsibleGroups: true,
+        collapsedGroups: ["Fruit"],
+        groupKeys: KEYS,
+      }),
+    );
+    const states = () => KEYS.map((key) => result.current.isCollapsed(key));
+    act(() => result.current.setAll(true));
+    expect(states()).toEqual([true, true, true]);
+    act(() => result.current.setAll(false));
+    expect(states()).toEqual([false, false, false]);
+  });
+
+  it("a group that arrives after setAll takes its state from collapsedGroups", () => {
+    const { result, rerender } = renderHook(
+      ({ groupKeys }) =>
+        useCollapse({
+          collapsibleGroups: true,
+          collapsedGroups: null,
+          groupKeys,
+        }),
+      { initialProps: { groupKeys: ["Fruit"] as GroupKey[] } },
+    );
+    act(() => result.current.setAll(true));
+    rerender({ groupKeys: ["Fruit", "Fish"] });
+    expect(result.current.isCollapsed("Fruit")).toBe(true);
+    expect(result.current.isCollapsed("Fish")).toBe(false);
   });
 
   it("returns a referentially stable object across re-renders with unchanged inputs", () => {

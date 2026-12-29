@@ -727,6 +727,53 @@ describe("collapsible groups make a tree", () => {
     expect(rowFor("Apple")).toHaveAttribute("aria-selected", "true");
   });
 
+  it("Shift+ArrowLeft closes every group and Shift+ArrowRight opens them", () => {
+    const setStateValue = vi.fn();
+    render(
+      <Listview
+        data={makeData({ collapsible_groups: true })}
+        setStateValue={setStateValue}
+      />,
+    );
+    fireEvent.keyDown(tree(), { key: "ArrowLeft", shiftKey: true });
+    expect(rowTexts()).toEqual([]);
+    fireEvent.keyDown(tree(), { key: "ArrowRight", shiftKey: true });
+    expect(rowTexts()).toEqual(["Apple", "Banana", "Carrot", "Disabled"]);
+    expect(setStateValue).not.toHaveBeenCalled();
+  });
+
+  it("Shift+ArrowLeft leaves the focus on a row that a search shows", () => {
+    render(
+      <Listview
+        data={baseData({ collapsible_groups: true, enable_search: true })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("stListviewSearch"), {
+      target: { value: "carrot" },
+    });
+    press("End");
+    fireEvent.keyDown(tree(), { key: "ArrowLeft", shiftKey: true });
+    expect(groupItem("Veg")).toHaveAttribute("aria-expanded", "false");
+    expect(active()).toBe("listview-opt-carrot");
+  });
+
+  it("Shift and an arrow key do nothing in a list without groups", () => {
+    render(
+      <Listview
+        data={makeData({
+          collapsible_groups: true,
+          items: [{ id: "a", label: "Apple" }],
+        })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    for (const key of ["ArrowLeft", "ArrowRight"]) {
+      fireEvent.keyDown(screen.getByRole("listbox"), { key, shiftKey: true });
+      expect(rowTexts()).toEqual(["Apple"]);
+    }
+  });
+
   it("puts the keyboard focus on a header a click toggles", async () => {
     const user = userEvent.setup();
     render(

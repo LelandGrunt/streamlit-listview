@@ -22,9 +22,10 @@ type FakeKeyEvent = React.KeyboardEvent<HTMLDivElement> & {
  * because neither rows nor headers are focusable, so the list itself is what
  * holds DOM focus.
  */
-function keyEvent(key: string): FakeKeyEvent {
+function keyEvent(key: string, shiftKey = false): FakeKeyEvent {
   return {
     key,
+    shiftKey,
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as FakeKeyEvent;
@@ -335,6 +336,7 @@ describe("group headers in a tree", () => {
   ) {
     const onSelect = vi.fn();
     const onToggleGroup = vi.fn();
+    const onSetAllGroups = vi.fn();
     const scrollToId = vi.fn();
     const scrollToGroup = vi.fn();
     const { result, rerender } = renderHook(
@@ -343,14 +345,15 @@ describe("group headers in a tree", () => {
           nodes: current,
           onSelect,
           onToggleGroup,
+          onSetAllGroups,
           scrollToId,
           scrollToGroup,
           ...extra,
         }),
       { initialProps: { current: list } },
     );
-    const press = (key: string) => {
-      const event = keyEvent(key);
+    const press = (key: string, shiftKey = false) => {
+      const event = keyEvent(key, shiftKey);
       act(() => result.current.onKeyDown(event));
       return event;
     };
@@ -360,6 +363,7 @@ describe("group headers in a tree", () => {
       press,
       onSelect,
       onToggleGroup,
+      onSetAllGroups,
       scrollToId,
       scrollToGroup,
     };
@@ -478,6 +482,64 @@ describe("group headers in a tree", () => {
     act(() => result.current.setFocusToGroup("Fruit"));
     press("ArrowLeft");
     expect(focusOf(result.current)).toEqual(header("Fruit"));
+  });
+
+  describe("Shift with an arrow key", () => {
+    /** Shift+key closes or opens every group, and only that. */
+    function pressAll(nav: ReturnType<typeof setup>, key: string) {
+      const event = nav.press(key, true);
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(nav.onSetAllGroups.mock.calls).toEqual([[key === "ArrowLeft"]]);
+      expect(nav.onToggleGroup).not.toHaveBeenCalled();
+      expect(nav.onSelect).not.toHaveBeenCalled();
+    }
+
+    it("closes all groups and moves from a row to its header", () => {
+      const nav = setup();
+      act(() => nav.result.current.setFocusToId("cherry"));
+      pressAll(nav, "ArrowLeft");
+      expect(focusOf(nav.result.current)).toEqual(header("Fruit"));
+      expect(nav.scrollToGroup.mock.calls).toEqual([["Fruit"]]);
+    });
+
+    it("closes all groups and stays on a header", () => {
+      const nav = setup();
+      act(() => nav.result.current.setFocusToGroup("Fruit"));
+      pressAll(nav, "ArrowLeft");
+      expect(focusOf(nav.result.current)).toEqual(header("Fruit"));
+      expect(nav.scrollToGroup.mock.calls).toEqual([["Fruit"]]);
+    });
+
+    it("opens all groups and stays on a row", () => {
+      const nav = setup();
+      act(() => nav.result.current.setFocusToId("cherry"));
+      pressAll(nav, "ArrowRight");
+      expect(focusOf(nav.result.current)).toBe("cherry");
+      expect(nav.scrollToId.mock.calls).toEqual([["cherry"]]);
+    });
+
+    it("stays on a row that a search shows in its closed group", () => {
+      const nav = setup(nodes, { searching: true });
+      act(() => nav.result.current.setFocusToId("cherry"));
+      pressAll(nav, "ArrowLeft");
+      expect(focusOf(nav.result.current)).toBe("cherry");
+      expect(nav.scrollToId.mock.calls).toEqual([["cherry"]]);
+    });
+
+    it("focuses and scrolls nothing while nothing is focused", () => {
+      const nav = setup();
+      pressAll(nav, "ArrowLeft");
+      expect(focusOf(nav.result.current)).toBeNull();
+      expect(nav.scrollToGroup).not.toHaveBeenCalled();
+      expect(nav.scrollToId).not.toHaveBeenCalled();
+    });
+
+    it("acts as the plain arrow key without a handler", () => {
+      const nav = setup(nodes, { onSetAllGroups: undefined });
+      act(() => nav.result.current.setFocusToId("cherry"));
+      nav.press("ArrowLeft", true);
+      expect(focusOf(nav.result.current)).toEqual(header("Fruit"));
+    });
   });
 
   it("setFocusToGroup focuses a header and ignores a group it does not list", () => {
