@@ -77,6 +77,7 @@ def listview_mod(monkeypatch):
     # listview() call declares it through the patched factory.
     sys.modules.pop("streamlit_listview", None)
     sys.modules.pop("streamlit_listview._options", None)
+    sys.modules.pop("streamlit_listview._texts", None)
     mod = importlib.import_module("streamlit_listview")
 
     yield mod, fake

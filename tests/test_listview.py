@@ -28,6 +28,12 @@ def call(mod, **overrides):
 # --------------------------------------------------------------------------
 
 
+def test_the_package_exports_its_public_names(listview_mod):
+    mod, _fake = listview_mod
+    assert mod.__all__ == ["ListviewTexts", "listview", "pick_texts"]
+    assert mod.pick_texts({"de": {}}, "de") == {}
+
+
 def test_import_declares_nothing(listview_mod):
     _mod, fake = listview_mod
     assert fake.declarations == 0
@@ -133,12 +139,12 @@ def test_placeholder_none_ok(listview_mod):
     assert fake.last["data"]["placeholder"] is None
 
 
-@pytest.mark.parametrize("bad", [None, 42, ["a"]])
+@pytest.mark.parametrize("bad", [42, ["a"]])
 def test_search_placeholder_non_str_raises(listview_mod, bad):
     mod, _fake = listview_mod
-    # Non-nullable on the frontend (`search_placeholder: string`) and it has a
-    # non-None signature default, so None is a wrong type here too.
-    with pytest.raises(ValueError, match="search_placeholder must be a str"):
+    # None is valid: it takes the text from `texts`, or else the English one, so
+    # the frontend still gets a string (`search_placeholder: string`).
+    with pytest.raises(ValueError, match="search_placeholder must be a str or None"):
         call(mod, enable_search=True, search_placeholder=bad)
 
 
@@ -148,12 +154,11 @@ def test_search_placeholder_str_ok(listview_mod):
     assert fake.last["data"]["search_placeholder"] == "Filter…"
 
 
-@pytest.mark.parametrize("bad", [None, 42, ["a"]])
+@pytest.mark.parametrize("bad", [42, ["a"]])
 def test_ungrouped_label_non_str_raises(listview_mod, bad):
     mod, _fake = listview_mod
-    # Non-nullable on the frontend (`ungrouped_label: string`) with a non-None
-    # signature default, like search_placeholder.
-    with pytest.raises(ValueError, match="ungrouped_label must be a str"):
+    # None is valid here too, like search_placeholder.
+    with pytest.raises(ValueError, match="ungrouped_label must be a str or None"):
         call(mod, ungrouped_label=bad)
 
 
@@ -166,6 +171,67 @@ def test_ungrouped_label_reaches_the_payload(listview_mod):
     # "" is a str: the header then shows only the row count.
     call(mod, ungrouped_label="")
     assert fake.last["data"]["ungrouped_label"] == ""
+
+
+# --------------------------------------------------------------------------
+# texts
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("param", "key", "english"),
+    [
+        ("search_placeholder", "search_placeholder", "Search"),
+        ("ungrouped_label", "ungrouped_label", "Other"),
+        ("placeholder", "no_options", "No options to select"),
+    ],
+)
+def test_a_parameter_wins_over_texts(listview_mod, param, key, english):
+    mod, fake = listview_mod
+    texts = {key: "aus texts"}
+    call(mod, options=[], **{param: None})
+    assert fake.last["data"][param] == english
+    call(mod, options=[], texts=texts)
+    assert fake.last["data"][param] == "aus texts"
+    call(mod, options=[], texts=texts, **{param: "Parameter"})
+    assert fake.last["data"][param] == "Parameter"
+
+
+def test_no_options_does_not_show_where_the_user_can_add(listview_mod):
+    mod, fake = listview_mod
+    call(mod, options=[], accept_new_options=True, texts={"no_options": "Leer"})
+    assert fake.last["data"]["placeholder"] is None
+
+
+def test_texts_reach_the_payload(listview_mod):
+    mod, fake = listview_mod
+    call(
+        mod,
+        selection_mode="multi",
+        max_selections=2,
+        texts={"add_option": "Neu", "max_selections_hint": "Max. {max_selections}"},
+    )
+    texts = fake.last["data"]["texts"]
+    assert texts["add_option"] == "Neu"
+    assert texts["max_selections_hint"] == "Max. 2"
+    assert texts["select_all"] == "Select all"
+
+
+def test_listview_checks_texts(listview_mod):
+    mod, _fake = listview_mod
+    with pytest.raises(ValueError, match="unknown key 'add_options'"):
+        call(mod, texts={"add_options": "Neu"})
+
+
+def test_a_group_named_like_the_translated_header_sorts_with_its_block(listview_mod):
+    mod, fake = listview_mod
+    options = [
+        {"id": "z", "group": "Sonstige"},
+        {"id": "a"},
+        {"id": "m", "group": "Obst"},
+    ]
+    call(mod, options=options, sort="both", texts={"ungrouped_label": "Sonstige"})
+    assert [item["id"] for item in fake.last["data"]["items"]] == ["m", "a", "z"]
 
 
 # --------------------------------------------------------------------------
@@ -1258,6 +1324,7 @@ def test_data_payload_has_exact_listview_data_keys(listview_mod):
         "new_option_kind",
         "max_selections",
         "placeholder",
+        "texts",
         "height",
         "item_height",
         "content_font_size",
@@ -1292,6 +1359,15 @@ def _ts_interface_fields(source: str, name: str) -> set[str]:
         if match:
             fields.add(match.group(1))
     return fields
+
+
+def test_the_texts_match_the_frontend_listview_texts_interface(listview_mod):
+    mod, fake = listview_mod
+    call(mod)
+    source = TYPES_TS.read_text(encoding="utf-8")
+    assert set(fake.last["data"]["texts"]) == _ts_interface_fields(
+        source, "ListviewTexts"
+    )
 
 
 def test_data_payload_matches_the_frontend_listview_data_interface(listview_mod):

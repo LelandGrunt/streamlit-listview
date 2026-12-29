@@ -115,16 +115,17 @@ def listview(
     format_func=None,                 # maps an option -> display label
     enable_search=False,
     pin_search=False,                 # sticky search field; requires enable_search=True
-    search_placeholder="Search",
+    search_placeholder=None,          # None = "Search", or the text from texts
     collapsible_groups=False,
     collapsed_groups=None,            # ["GroupA", ...] | "all" | None — initial state, per group
-    ungrouped_label="Other",          # header of the options without a group
+    ungrouped_label=None,             # header of the options without a group; None = "Other", or from texts
     sort=None,                        # "items" | "groups" | "both" | None
     sort_ascending=True,              # True = A→Z; False = Z→A; only when sort is set
     accept_new_options=False,
     max_selections=None,              # multi mode; single accepts None or 1
     select_all=False,                 # multi mode only; adds a Select all / Deselect all toggle
     placeholder=None,                 # text shown when options is empty
+    texts=None,                       # {"add_option": "Add city", ...}; None = English
     height=300,                       # px, >= 100
     item_height=None,                 # px, >= 1; minimum row height (floor), None = auto
     content_font_size=None,           # px, >= 1; font size of rows + group headers, None = theme default
@@ -154,16 +155,17 @@ def listview(
 | `format_func`        | Maps an **option** — the dict, or the scalar itself — to its display label; an explicit dict `label` wins (see [Options](#options)). |
 | `enable_search`      | Adds a search field that live-filters the list by label.                                                                             |
 | `pin_search`         | Keeps the search field in view while the list scrolls; requires `enable_search=True`.                                                |
-| `search_placeholder` | Placeholder text of the search field.                                                                                                |
+| `search_placeholder` | Placeholder text of the search field; `None` (the default) takes it from `texts`, or else shows "Search".                            |
 | `collapsible_groups` | Makes every group header a collapse/expand toggle.                                                                                   |
 | `collapsed_groups`   | Groups that start collapsed: `["GroupA", ...]` or `"all"` (see [Collapsible groups](#collapsible-groups)).                           |
-| `ungrouped_label`    | Header of the options without a group; a group of the same name shares it (see [Options](#options)).                                 |
+| `ungrouped_label`    | Header of the options without a group, "Other" by default; a group of the same name shares it (see [Options](#options)).             |
 | `sort`               | Alphabetical ordering: `"items"`, `"groups"`, `"both"`, or `None` for input order (see [Sorting](#sorting)).                         |
 | `sort_ascending`     | `True` = A→Z (the default), `False` = Z→A; only meaningful when `sort` is set.                                                       |
 | `accept_new_options` | Lets users add values not in the list; each comes back in the type of the other options (see [Return value](#return-value)).         |
 | `max_selections`     | Cap on the multi-mode selection (single mode accepts `None` or `1`).                                                                 |
 | `select_all`         | Multi mode only: adds the Select all / Deselect all toggle.                                                                          |
 | `placeholder`        | Text shown instead of the list when `options` is empty; for the default, see [Options](#options).                                    |
+| `texts`              | The texts the widget shows, for another language or your own wording: a dict from text key to text; a missing key stays English.     |
 | `height`             | Height of the scrolling list in px (≥ 100); a pinned header and the add field add their own height.                                  |
 | `item_height`        | Minimum row height in px — a floor, rows still grow to fit their content; `None` = auto.                                             |
 | `content_font_size`  | Font size in px of rows and group headers; `None` = theme default.                                                                   |

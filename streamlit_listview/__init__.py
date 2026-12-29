@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import reprlib
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Literal, TypeGuard
 
 import streamlit as st
@@ -17,6 +17,15 @@ from ._options import (
     normalize_options,
     sort_items,
 )
+from ._texts import (
+    ListviewTexts,
+    payload_texts,
+    pick_texts,
+    resolve_text,
+    validate_texts,
+)
+
+__all__ = ["ListviewTexts", "listview", "pick_texts"]
 
 _COMPONENT_NAME = "streamlit_listview.listview"
 
@@ -110,13 +119,38 @@ def _validate_int(name: str, value: Any, *, minimum: int, allow_none: bool) -> N
         raise ValueError(f"{name} must be {expected}, got {value!r}.")
 
 
-def _validate_params(  # noqa: C901 -- older than the complexity limit; split it when you next change it
+def _validate_text_params(
     *,
     label: Any,
     help: Any,
     placeholder: Any,
     search_placeholder: Any,
     ungrouped_label: Any,
+    texts: Any,
+) -> None:
+    """Validate the texts that the widget shows. Raises ValueError."""
+    # The text params are handed to the frontend verbatim — `label` and `help` as
+    # Markdown source, the two placeholders as <input>/empty-state text, and
+    # `ungrouped_label` as the plain-text header of the options without a group.
+    # A non-str `label` reaches escapeLabelSource, which calls .replace() on it and
+    # throws during React render; like the collapsed_groups shape below, that
+    # crashes the whole widget with nothing to show for it on the Python side (no
+    # traceback, just an empty component). So the type is checked here.
+    #
+    # What None means differs. `help` and `placeholder` are nullable on the
+    # frontend too, where null means "not shown". `search_placeholder` and
+    # `ungrouped_label` are strings there: None takes the text from `texts`, or
+    # else the English one, before the payload is built. `label` has no fallback.
+    _validate_str("label", label, allow_none=False)
+    _validate_str("help", help, allow_none=True)
+    _validate_str("placeholder", placeholder, allow_none=True)
+    _validate_str("search_placeholder", search_placeholder, allow_none=True)
+    _validate_str("ungrouped_label", ungrouped_label, allow_none=True)
+    validate_texts(texts)
+
+
+def _validate_modes_and_sizes(
+    *,
     selection_mode: str,
     label_visibility: str,
     width: Any,
@@ -124,42 +158,8 @@ def _validate_params(  # noqa: C901 -- older than the complexity limit; split it
     item_height: Any,
     content_font_size: Any,
     max_selections: Any,
-    enable_search: Any,
-    pin_search: Any,
-    collapsible_groups: Any,
-    accept_new_options: Any,
-    show_grid_lines: Any,
-    disabled: Any,
-    format_func: Any,
-    on_change: Any,
-    args: Any,
-    kwargs: Any,
-    select_all: Any,
-    sort: Any,
-    sort_ascending: Any,
-    collapsed_groups: Any,
 ) -> None:
-    """Validate scalar parameters per spec §7. Raises ValueError."""
-    # The five text params are handed to the frontend verbatim — `label` and
-    # `help` as Markdown source, the two placeholders as <input>/empty-state
-    # text, and `ungrouped_label` as the plain-text header of the options
-    # without a group.
-    # A non-str `label` reaches escapeLabelSource, which calls .replace() on it and
-    # throws during React render; like the collapsed_groups shape below, that
-    # crashes the whole widget with nothing to show for it on the Python side (no
-    # traceback, just an empty component). So the type is checked here.
-    #
-    # None-ness deliberately mirrors the signature defaults *and* the frontend's
-    # ListviewData contract: `label`, `search_placeholder` and `ungrouped_label`
-    # are non-nullable strings there, while `help: string | null` and
-    # `placeholder: string | null` use null to mean "not shown". Only wrong types
-    # are rejected; which params accept None is unchanged.
-    _validate_str("label", label, allow_none=False)
-    _validate_str("help", help, allow_none=True)
-    _validate_str("placeholder", placeholder, allow_none=True)
-    _validate_str("search_placeholder", search_placeholder, allow_none=False)
-    _validate_str("ungrouped_label", ungrouped_label, allow_none=False)
-
+    """Validate the modes and the numeric parameters. Raises ValueError."""
     if selection_mode not in _SELECTION_MODES:
         raise ValueError(
             f"selection_mode must be one of {_SELECTION_MODES!r}, got {selection_mode!r}."
@@ -189,6 +189,20 @@ def _validate_params(  # noqa: C901 -- older than the complexity limit; split it
             f"got {max_selections!r}."
         )
 
+
+def _validate_flags(
+    *,
+    selection_mode: str,
+    enable_search: Any,
+    pin_search: Any,
+    collapsible_groups: Any,
+    accept_new_options: Any,
+    show_grid_lines: Any,
+    disabled: Any,
+    select_all: Any,
+    sort_ascending: Any,
+) -> None:
+    """Validate the flags and what they require. Raises ValueError."""
     # The eight flag params are forwarded to the frontend verbatim and judged by
     # JS truthiness there, so a non-bool never fails loudly on its own:
     # enable_search="no" ENABLES the search box, accept_new_options="false"
@@ -212,6 +226,9 @@ def _validate_params(  # noqa: C901 -- older than the complexity limit; split it
     if selection_mode == "single" and select_all:
         raise ValueError('select_all=True not allowed for selection_mode="single"')
 
+
+def _validate_groups_and_order(*, sort: Any, collapsed_groups: Any) -> None:
+    """Validate ``sort`` and ``collapsed_groups``. Raises ValueError."""
     if sort is not None and sort not in _SORT_MODES:
         raise ValueError(f"sort must be one of {_SORT_MODES!r} or None, got {sort!r}.")
 
@@ -233,6 +250,14 @@ def _validate_params(  # noqa: C901 -- older than the complexity limit; split it
             f"strings, got {collapsed_groups!r}."
         )
 
+
+def _validate_callables(
+    *, format_func: Any, on_change: Any, args: Any, kwargs: Any
+) -> None:
+    """Validate the two callables and the arguments of ``on_change``.
+
+    Raises ValueError.
+    """
     if format_func is not None and not callable(format_func):
         raise ValueError("format_func must be callable or None.")
 
@@ -441,16 +466,17 @@ def listview(
     format_func: Callable[[Any], str] | None = None,
     enable_search: bool = False,
     pin_search: bool = False,
-    search_placeholder: str = "Search",
+    search_placeholder: str | None = None,
     collapsible_groups: bool = False,
     collapsed_groups: list[str] | Literal["all"] | None = None,
-    ungrouped_label: str = "Other",
+    ungrouped_label: str | None = None,
     sort: Literal["items", "groups", "both"] | None = None,
     sort_ascending: bool = True,
     accept_new_options: bool = False,
     max_selections: int | None = None,
     select_all: bool = False,
     placeholder: str | None = None,
+    texts: ListviewTexts | Mapping[str, str] | None = None,
     height: int = 300,
     item_height: int | None = None,
     content_font_size: int | None = None,
@@ -553,8 +579,10 @@ def listview(
         Whether the search field stays in view while the list scrolls. It
         requires ``enable_search=True``. The default is ``False``.
 
-    search_placeholder : str
-        The text of the empty search field. The default is ``"Search"``.
+    search_placeholder : str or None
+        The text of the empty search field. If this is ``None`` (default), the
+        field shows the text from ``texts``, or else "Search". Pass ``""`` for
+        a field without text.
 
     collapsible_groups : bool
         Whether a click on a group header, or the right and left arrow keys,
@@ -562,8 +590,9 @@ def listview(
 
     collapsed_groups : list of str, "all", or None
         The groups that start collapsed while ``collapsible_groups=True``: a
-        list of group names, or ``"all"``. A name equal to ``ungrouped_label``
-        collapses the options without a group. If this is ``None`` (default),
+        list of group names, or ``"all"``. The name of their header, which
+        ``ungrouped_label`` or ``texts`` sets, collapses the options without a
+        group. If this is ``None`` (default),
         every group starts open.
 
         The widget applies this value to each group once, when the group first
@@ -571,12 +600,13 @@ def listview(
         group that first appears after mount starts collapsed too. Change
         ``key`` to apply a new value to the groups already shown.
 
-    ungrouped_label : str
+    ungrouped_label : str or None
         The header of the options without a group. The header shows once any
         option has a ``"group"``. The options without a group then render
         last, below every group, followed by the entries added through
         ``accept_new_options``. The options of a group with this name share the
-        block. The default is ``"Other"``.
+        block. If this is ``None`` (default), the header takes its name from
+        ``texts``, or else "Other".
 
     sort : "items", "groups", "both", or None
         How the list orders its rows, by label and group name, ignoring case:
@@ -631,8 +661,37 @@ def listview(
     placeholder : str or None
         The text shown in place of the rows while the list has none. Without
         options and with ``accept_new_options=False``, the widget is disabled,
-        and ``None`` (default) shows "No options to select". In every other
-        case, ``None`` shows an empty list.
+        and ``None`` (default) shows the text ``no_options`` from ``texts``, or
+        else "No options to select". In every other case, ``None`` shows an
+        empty list.
+
+    texts : dict of str to str, or None
+        The texts that the widget shows, for another language or your own
+        wording. Each key is optional, and a missing key keeps the English
+        text. If this is ``None`` (default), every text is English. The keys
+        are:
+
+        - ``"search_placeholder"``: "Search", in the empty search field.
+        - ``"ungrouped_label"``: "Other", the header of the options without a
+          group.
+        - ``"no_options"``: "No options to select", in a list without options.
+        - ``"add_option"``: "Add option", in the empty input field of
+          ``accept_new_options``.
+        - ``"select_all"`` and ``"deselect_all"``: "Select all" and "Deselect
+          all", on the toggle of ``select_all``.
+        - ``"whole_number_hint"``: "Enter a whole number", when the user enters
+          other text while all options are ``int``.
+        - ``"disabled_option_hint"``: "That option is disabled", when the user
+          enters the name of a disabled option.
+        - ``"max_selections_hint"``: "You can only select up to 3 options.
+          Remove an option first.", when the user enters a new option at the
+          limit. ``{max_selections}`` in your text becomes the limit.
+
+        A value for ``search_placeholder``, ``ungrouped_label`` or
+        ``placeholder`` wins over the text here. The texts display as plain
+        text, not Markdown. An unknown key and an empty text raise
+        ``ValueError``. ``pick_texts`` picks the dict for the user's locale
+        from a table of languages.
 
     height : int
         The height of the scrolling list in pixels, at least ``100``. A pinned
@@ -813,12 +872,15 @@ def listview(
     The hosted demo at https://st-listview-demo.streamlit.app/ shows every
     parameter as a live control.
     """
-    _validate_params(
+    _validate_text_params(
         label=label,
         help=help,
         placeholder=placeholder,
         search_placeholder=search_placeholder,
         ungrouped_label=ungrouped_label,
+        texts=texts,
+    )
+    _validate_modes_and_sizes(
         selection_mode=selection_mode,
         label_visibility=label_visibility,
         width=width,
@@ -826,21 +888,27 @@ def listview(
         item_height=item_height,
         content_font_size=content_font_size,
         max_selections=max_selections,
+    )
+    _validate_flags(
+        selection_mode=selection_mode,
         enable_search=enable_search,
         pin_search=pin_search,
         collapsible_groups=collapsible_groups,
         accept_new_options=accept_new_options,
         show_grid_lines=show_grid_lines,
         disabled=disabled,
-        format_func=format_func,
-        on_change=on_change,
-        args=args,
-        kwargs=kwargs,
         select_all=select_all,
-        sort=sort,
         sort_ascending=sort_ascending,
-        collapsed_groups=collapsed_groups,
     )
+    _validate_groups_and_order(sort=sort, collapsed_groups=collapsed_groups)
+    _validate_callables(
+        format_func=format_func, on_change=on_change, args=args, kwargs=kwargs
+    )
+
+    # Resolved before the sort: a group named like the header joins its block,
+    # whether the name comes from the parameter or from `texts`.
+    search_placeholder = resolve_text(texts, "search_placeholder", search_placeholder)
+    ungrouped_label = resolve_text(texts, "ungrouped_label", ungrouped_label)
 
     items, id_to_original = normalize_options(options, format_func)
     items = sort_items(items, sort, sort_ascending, ungrouped_label)
@@ -850,12 +918,11 @@ def listview(
     kind = new_option_kind(id_to_original) if accept_new_options else None
 
     # No options and no way to add any -> nothing is selectable: default the
-    # placeholder prompt to "No options to select" and disable the widget
-    # (matching st.multiselect). An explicit placeholder is kept as-is.
+    # placeholder prompt to the no_options text and disable the widget (matching
+    # st.multiselect). An explicit placeholder is kept as-is.
     if not items and not accept_new_options:
         disabled = True
-        if placeholder is None:
-            placeholder = "No options to select"
+        placeholder = resolve_text(texts, "no_options", placeholder)
 
     default_ids = _resolve_default_ids(default, selection_mode, id_to_original, kind)
 
@@ -886,6 +953,7 @@ def listview(
         "new_option_kind": kind,
         "max_selections": max_selections,
         "placeholder": placeholder,
+        "texts": payload_texts(texts, max_selections),
         "height": height,
         "item_height": item_height,
         "content_font_size": content_font_size,

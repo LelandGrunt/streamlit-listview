@@ -1,4 +1,15 @@
-import type { ListviewData } from "../types";
+import type { ListviewData, ListviewTexts } from "../types";
+
+/** The texts as Python ships them without `texts`, for a cap of 2. */
+export const ENGLISH_TEXTS: ListviewTexts = {
+  add_option: "Add option",
+  select_all: "Select all",
+  deselect_all: "Deselect all",
+  whole_number_hint: "Enter a whole number",
+  disabled_option_hint: "That option is disabled",
+  max_selections_hint:
+    "You can only select up to 2 options. Remove an option first.",
+};
 
 /**
  * The ONE test-data factory for a complete `ListviewData` payload: every field
@@ -32,6 +43,7 @@ export function makeData(overrides: Partial<ListviewData> = {}): ListviewData {
     new_option_kind: null,
     max_selections: null,
     placeholder: null,
+    texts: ENGLISH_TEXTS,
     height: 300,
     item_height: null,
     content_font_size: null,

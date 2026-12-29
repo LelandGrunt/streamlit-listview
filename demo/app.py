@@ -99,10 +99,10 @@ DEFAULT_CONFIG = {
     "select_all": False,
     "enable_search": True,
     "pin_search": False,
-    "search_placeholder": "Search cities…",
+    "search_placeholder": "",
     "collapsible_groups": False,
     "collapsed_groups": None,
-    "ungrouped_label": "Other",
+    "ungrouped_label": "",
     "sort": None,
     "sort_ascending": True,
     "format_preset": None,
@@ -160,16 +160,17 @@ SIGNATURE = """def listview(
     format_func: Callable[[Any], str] | None = None,
     enable_search: bool = False,
     pin_search: bool = False,
-    search_placeholder: str = "Search",
+    search_placeholder: str | None = None,
     collapsible_groups: bool = False,
     collapsed_groups: list[str] | Literal["all"] | None = None,
-    ungrouped_label: str = "Other",
+    ungrouped_label: str | None = None,
     sort: Literal["items", "groups", "both"] | None = None,
     sort_ascending: bool = True,
     accept_new_options: bool = False,
     max_selections: int | None = None,
     select_all: bool = False,
     placeholder: str | None = None,
+    texts: ListviewTexts | Mapping[str, str] | None = None,
     height: int = 300,
     item_height: int | None = None,
     content_font_size: int | None = None,
@@ -229,9 +230,9 @@ PARAMS = [
     },
     {
         "Parameter": "search_placeholder",
-        "Type": "str",
-        "Default": '"Search"',
-        "Description": "Placeholder for the search field.",
+        "Type": "str | None",
+        "Default": "None",
+        "Description": 'Placeholder for the search field. None takes it from texts, or else "Search".',
     },
     {
         "Parameter": "collapsible_groups",
@@ -247,9 +248,9 @@ PARAMS = [
     },
     {
         "Parameter": "ungrouped_label",
-        "Type": "str",
-        "Default": '"Other"',
-        "Description": "Header of the options without a group, which render last once any option has a group. Entries the user adds and the options of a group with this name render there too.",
+        "Type": "str | None",
+        "Default": "None",
+        "Description": 'Header of the options without a group, which render last once any option has a group. Entries the user adds and the options of a group with this name render there too. None takes the name from texts, or else "Other".',
     },
     {
         "Parameter": "sort",
@@ -286,6 +287,12 @@ PARAMS = [
         "Type": "str | None",
         "Default": "None",
         "Description": "Text shown when options is empty.",
+    },
+    {
+        "Parameter": "texts",
+        "Type": "ListviewTexts | Mapping[str, str] | None",
+        "Default": "None",
+        "Description": "The texts the widget shows, for another language or your own wording: search_placeholder, ungrouped_label, no_options, add_option, select_all, deselect_all, whole_number_hint, disabled_option_hint, max_selections_hint. A missing key keeps the English text. pick_texts() picks the dict for a locale.",
     },
     {
         "Parameter": "height",
@@ -820,8 +827,9 @@ def render_search(cfg, ids, groups):
     cfg["search_placeholder"] = st.text_input(
         "Search placeholder",
         cfg["search_placeholder"],
+        placeholder="Search",
         disabled=not cfg["enable_search"],
-        help="Placeholder text shown inside the search box.",
+        help="Placeholder text shown inside the search box. Leave it empty for the default text.",
         key="cfg_search_ph",
     )
 
@@ -866,11 +874,12 @@ def render_groups(cfg, ids, groups):
     cfg["ungrouped_label"] = st.text_input(
         "Label for options without a group",
         cfg["ungrouped_label"],
+        placeholder="Other",
         disabled=not groups,
         help=(
             "Header of the options without a group, which render last once any "
             "option has a group. Entries users add and a group with this name "
-            "join them. Empty means Other."
+            "join them. Leave it empty for the default text."
         ),
         key="cfg_ungrouped_label",
     )
@@ -1093,10 +1102,10 @@ def render_demo():  # noqa: C901 -- older than the complexity limit; split it wh
                 format_func=fmt_probe,
                 enable_search=cfg["enable_search"],
                 pin_search=cfg["pin_search"],
-                search_placeholder=cfg["search_placeholder"] or "Search",
+                search_placeholder=cfg["search_placeholder"] or None,
                 collapsible_groups=cfg["collapsible_groups"],
                 collapsed_groups=cfg["collapsed_groups"],
-                ungrouped_label=cfg["ungrouped_label"] or "Other",
+                ungrouped_label=cfg["ungrouped_label"] or None,
                 sort=cfg["sort"],
                 sort_ascending=cfg["sort_ascending"],
                 accept_new_options=cfg["accept_new_options"],

@@ -25,6 +25,20 @@ export type LabelVisibility = "visible" | "hidden" | "collapsed";
  */
 export type NewOptionKind = "dict" | "int" | "str";
 
+/**
+ * The texts that no parameter of `listview()` names, resolved in Python
+ * (`_texts.payload_texts`): the caller's text, else the English one, with the
+ * selection cap filled in. Python owns the English texts; no copy lives here.
+ */
+export interface ListviewTexts {
+  add_option: string; // placeholder and accessible name of the add field
+  select_all: string;
+  deselect_all: string;
+  whole_number_hint: string;
+  disabled_option_hint: string;
+  max_selections_hint: string;
+}
+
 export interface ListviewData {
   label: string;
   help: string | null;
@@ -42,6 +56,7 @@ export interface ListviewData {
   new_option_kind: NewOptionKind | null; // the type a new entry comes back as; null when accept_new_options is off
   max_selections: number | null;
   placeholder: string | null;
+  texts: ListviewTexts;
   height: number;
   item_height: number | null;
   content_font_size: number | null;
