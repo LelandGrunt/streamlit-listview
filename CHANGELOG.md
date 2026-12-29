@@ -20,7 +20,8 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 ### Fixed
 
 - **A word wider than the listview breaks** in a group header, in the text of an empty list and in the hint below the add field. Before, a long group name or `placeholder` made the list scroll sideways.
-- **The list keeps the focused row in view when its rows differ in height.** In a list with a short first label and longer ones that wrap, End could leave the focused row up to 2,240 px below the frame. Enter then selected a row that the user could not see. In Firefox and in WebKit, Safari's engine, a single arrow key could do the same. The scroll to an added entry had the same fault, and so had the jump to `default` in a list that is on screen when it appears.
+- **The list keeps the focused row in view when its rows differ in height.** In a list with a short first label and longer ones that wrap, End could leave the focused row up to 2,240 px below the frame. Enter then selected a row that the user could not see. In Firefox and in WebKit, Safari's engine, a single arrow key could do the same. The scroll to an added entry had the same fault, and so had the jump to `default` in Chromium.
+- **The jump to `default` works in a tab that is not open.** Before, the list stood at its top when the user opened the tab. In Chromium, a list below the fold or in a closed expander could also show rows other than the default when it came into view.
 
 ## [1.2.0] - 2026-11-25
 

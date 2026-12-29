@@ -6,6 +6,10 @@ row. A scroll brings some of them into view, and they take their real height a
 frame later. The list scrolled once, so the rows that grew above the target
 pushed it out of the frame: by up to 2,240 px after End, and by 2,000 px after
 one ArrowUp in WebKit.
+
+The browser renders no row of a list that does not show. The jump to `default`
+then ran too early: in a tab that was not open it had no effect, and in Chromium
+the rows of a list below the fold grew only when the user got there.
 """
 
 from pathlib import Path
@@ -75,8 +79,11 @@ def _hidden(page: Page, row: Locator) -> float:
 def test_a_key_to_the_last_row_keeps_it_in_view(page: Page, name: str, key: str):
     root = _root(page, name)
     keys = root.locator(".listview-listbox")
-    keys.focus()
-    keys.press(key)
+    root.scroll_into_view_if_needed()
+    # The listbox is taller than the window, and a plain focus() in WebKit
+    # scrolls the page until the list's frame lies above the window.
+    keys.evaluate("keys => keys.focus({ preventScroll: true })")
+    page.keyboard.press(key)
     last = root.locator(".listview-item").last
     dom_id = last.get_attribute("id")
     assert dom_id is not None
@@ -105,6 +112,27 @@ def test_an_arrow_key_keeps_the_focus_in_view(page: Page, name: str):
 def test_the_jump_to_a_default_keeps_it_in_view(page: Page):
     row = _root(page, "Default").get_by_test_id("stListviewOption-row-350")
     assert _hidden(page, row) <= 1
+
+
+def test_the_jump_to_a_default_waits_for_its_tab(page: Page):
+    page.evaluate(_SETTLE_JS)
+    page.get_by_role("tab", name="Other").click()
+    row = _root(page, "Default in a tab").get_by_test_id("stListviewOption-row-350")
+    assert _hidden(page, row) <= 1
+
+
+@pytest.mark.parametrize("step", [2000, 40])
+def test_the_jump_to_a_default_waits_until_the_list_shows(page: Page, step: int):
+    # The page moves in one leap, or in steps that show the list bit by bit.
+    root = _root(page, "Default below the fold")
+    page.evaluate(_SETTLE_JS)
+    expect(root).not_to_be_in_viewport()
+    page.mouse.move(5, 450)  # beside the lists, so that the wheel moves the page
+    for _ in range(4000 // step):
+        page.mouse.wheel(0, step)
+        page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(root).to_be_in_viewport(ratio=1)
+    assert _hidden(page, root.get_by_test_id("stListviewOption-row-350")) <= 1
 
 
 @pytest.mark.parametrize("name", LISTS)

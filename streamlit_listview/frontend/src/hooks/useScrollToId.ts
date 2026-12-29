@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import type { RefObject } from "react";
 import type { Id } from "../types";
-import { FORGET_CLASS } from "../utils/chunks";
+import { FORGET_CLASS, isSkipped } from "../utils/chunks";
 import { groupDomId, optionDomId } from "../utils/ids";
 import type { GroupKey } from "./useCollapse";
 
@@ -39,6 +39,12 @@ const STYLE_WAIT_FRAMES = 600;
  * the user's own scrolling: six frames are 0.1 seconds at 60 Hz.
  */
 const HOLD_FRAMES = 6;
+
+/**
+ * How much of the frame must show for a scroll that waits for the list to run
+ * again: its first pixel, its middle (where a centered row lies) and all of it.
+ */
+const SHOWN_RATIOS = [0, 0.5, 1];
 
 /**
  * True once listview.css applies to the list: it makes the body a scroll
@@ -199,6 +205,15 @@ function scrollToRow(
  * arrow key, End, the jump to a default and the reveal of an added row can all
  * bring a chunk into view that then grows above the target.
  *
+ * A list that does not show renders no row: below the fold, in a closed
+ * expander, in a tab that is not open. There the hold ends before the rows take
+ * their real height, and in a closed tab the body has no box, so the scroll has
+ * no effect at all: the default lay 14,000 px from the frame once the tab
+ * opened (2026-12-29). So when the hold ends and the target's chunk is still
+ * skipped, an IntersectionObserver on the body runs the scroll again as the
+ * list comes into view, until the chunk renders. The body, not the row: a chunk
+ * that grows above the row can push it out of the frame before it ever shows.
+ *
  * `remeasureRowHeight` is the function useRowHeight returns. The returned
  * callback keeps its identity across renders (its inputs do), which the
  * reveal effect in useAddNewOption relies on.
@@ -211,6 +226,28 @@ export function useScrollToId(
   return useCallback(
     (id: Id, block: ScrollBlock = "center") => {
       const isLatest = beginRequest();
+      let observer: IntersectionObserver | null = null;
+      // The hold is over: done, unless the browser has yet to render the row.
+      const finish = (body: HTMLElement, chunk: Element): void => {
+        if (!isSkipped(chunk)) {
+          observer?.disconnect();
+        } else if (observer === null) {
+          observer = new IntersectionObserver(onShown, {
+            threshold: SHOWN_RATIOS,
+          });
+          observer.observe(body);
+        }
+      };
+      const onShown = (
+        entries: IntersectionObserverEntry[],
+        self: IntersectionObserver,
+      ): void => {
+        if (bodyRef.current === null || !isLatest()) {
+          self.disconnect();
+        } else if (entries.some((entry) => entry.isIntersecting)) {
+          attempt(FORGET_WAIT_FRAMES, HOLD_FRAMES);
+        }
+      };
       const attempt = (framesLeft: number, holdLeft: number): void => {
         const body = bodyRef.current;
         // The list unmounted, or a later request took over.
@@ -226,10 +263,8 @@ export function useScrollToId(
         // the row has no geometry, so a jump to a new default inside a chunk
         // whose rows changed on the same rerun would measure a zero rect. Wait
         // a frame and look again; the class goes after two.
-        if (
-          framesLeft > 0 &&
-          (node.parentElement as HTMLElement).classList.contains(FORGET_CLASS)
-        ) {
+        const chunk = node.parentElement as HTMLElement;
+        if (framesLeft > 0 && chunk.classList.contains(FORGET_CLASS)) {
           requestAnimationFrame(() => attempt(framesLeft - 1, holdLeft));
           return;
         }
@@ -237,6 +272,8 @@ export function useScrollToId(
         scrollToRow(body, node, block, holdLeft < HOLD_FRAMES);
         if (holdLeft > 0) {
           requestAnimationFrame(() => attempt(framesLeft, holdLeft - 1));
+        } else {
+          finish(body, chunk);
         }
       };
       const whenStyled = (framesLeft: number): void => {

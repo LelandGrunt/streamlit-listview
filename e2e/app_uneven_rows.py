@@ -28,7 +28,7 @@ def rows(groups: int, size: int, grouped: bool = True) -> list[dict[str, str]]:
 
 st.title("streamlit-listview e2e uneven-rows app")
 
-# First on the page: the browser renders no row of a list below the fold.
+# First on the page, so the list shows when it mounts.
 listview(
     "Default",
     rows(12, 40),
@@ -61,4 +61,21 @@ listview(
     accept_new_options=True,
     height=300,
     key="small",
+)
+# Neither of these lists shows when it mounts, so the browser renders no row.
+_, other_tab = st.tabs(["Open", "Other"])
+with other_tab:
+    listview(
+        "Default in a tab",
+        rows(12, 40),
+        default="row-350",
+        height=300,
+        key="default_tab",
+    )
+listview(
+    "Default below the fold",
+    rows(12, 40),
+    default="row-350",
+    height=300,
+    key="default_below",
 )

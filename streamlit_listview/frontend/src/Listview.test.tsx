@@ -2474,6 +2474,112 @@ describe("a scroll holds its target in view", () => {
   });
 });
 
+describe("a scroll in a list that does not show yet", () => {
+  // Below the fold, in a closed expander or in a tab that is not open, the
+  // browser renders no row, so the scroll finds estimated heights or no
+  // geometry at all. The list scrolls again once it shows.
+  const { nextFrame, settle } = queueFrames();
+  let observers: { fire: (isIntersecting: boolean) => void; live: boolean }[];
+
+  beforeEach(() => {
+    observers = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        private readonly state;
+        constructor(callback: IntersectionObserverCallback) {
+          this.state = {
+            live: false,
+            fire: (isIntersecting: boolean) =>
+              callback(
+                [{ isIntersecting } as IntersectionObserverEntry],
+                this as unknown as IntersectionObserver,
+              ),
+          };
+          observers.push(this.state);
+        }
+        observe() {
+          this.state.live = true;
+        }
+        disconnect() {
+          this.state.live = false;
+        }
+      },
+    );
+  });
+
+  /** Jumps to Carrot, whose row the browser renders only if `rendered`. */
+  function jump(rendered: boolean) {
+    const { container, unmount } = render(
+      <Listview
+        data={baseData({ default_ids: ["carrot"] })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    const body = container.querySelector(".listview-body") as HTMLElement;
+    const carrot = rowFor("Carrot");
+    const place = (top: number) =>
+      stubGeometry(body, carrot, { frame: 100, top, height: 20 });
+    const show = (visible: boolean) => {
+      carrot.checkVisibility = () => visible;
+    };
+    show(rendered);
+    place(500);
+    settle();
+    return { body, place, show, unmount };
+  }
+
+  it("scrolls again when the list shows, until the row renders", () => {
+    const { body, place, show } = jump(false);
+    expect(body.scrollTop).toBe(460); // 500 - (100 - 20)/2
+    expect(observers).toHaveLength(1);
+
+    place(900);
+    observers[0]?.fire(false); // the observer reports once at the start
+    settle();
+    expect(body.scrollTop).toBe(0);
+
+    observers[0]?.fire(true); // the list's first px show, the row does not
+    settle();
+    expect(body.scrollTop).toBe(860);
+    expect(observers).toHaveLength(1);
+    expect(observers[0]?.live).toBe(true);
+
+    show(true);
+    place(1200);
+    observers[0]?.fire(true);
+    settle();
+    expect(body.scrollTop).toBe(1160);
+    expect(observers[0]?.live).toBe(false);
+  });
+
+  it("waits for nothing when the row has rendered", () => {
+    jump(true);
+    expect(observers).toHaveLength(0);
+  });
+
+  it("gives way to a later scroll", () => {
+    const { body, place, show } = jump(false);
+    show(true);
+    fireEvent.click(rowFor("Apple"));
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Home" });
+    settle();
+    place(900);
+    observers[0]?.fire(true);
+    nextFrame();
+    expect(body.scrollTop).toBe(0);
+    expect(observers[0]?.live).toBe(false);
+  });
+
+  it("stops once the list has unmounted", () => {
+    const { unmount } = jump(false);
+    unmount();
+    observers[0]?.fire(true);
+    settle();
+    expect(observers[0]?.live).toBe(false);
+  });
+});
+
 describe("only the latest scroll request moves the list", () => {
   // Each scroll waits a frame, and a row whose chunk forgets its height waits
   // up to four more. A request made in the meantime must win: an older one
