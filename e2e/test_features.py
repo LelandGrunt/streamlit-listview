@@ -374,14 +374,19 @@ def test_the_keyboard_opens_and_closes_a_group(page: Page):
 
 
 # Scrolls the list so that the clicked header stands where the test wants it.
-_PLACE_HEADER_JS = """(header, place) => {
+# Rows that come into view take their real height a frame later, so it scrolls
+# again until the place is right.
+_PLACE_HEADER_JS = """async (header, place) => {
     const body = header.closest('.listview-body');
     const block = header.closest('.listview-group');
-    if (place === 'stuck') {
-        body.scrollTop +=
-            block.getBoundingClientRect().top - body.getBoundingClientRect().top + 60;
-    } else if (place === 'end') {
-        body.scrollTop = body.scrollHeight;
+    for (let frame = 0; frame < 10; frame += 1) {
+        if (place === 'stuck') {
+            body.scrollTop +=
+                block.getBoundingClientRect().top - body.getBoundingClientRect().top + 60;
+        } else if (place === 'end') {
+            body.scrollTop = body.scrollHeight;
+        }
+        await new Promise(requestAnimationFrame);
     }
 }"""
 
@@ -398,11 +403,12 @@ _SETTLE_JS = """async () => {
 _LOG_HITS_JS = """() => {
     window.hits = [];
     window.addEventListener('click', event => {
-        const hit = event.composedPath()[0].closest('.listview-item, .listview-group-header');
+        const target = event.composedPath()[0];
+        const header = target.closest('.listview-group-header');
         window.hits.push(
-            hit.matches('.listview-item')
-                ? 'row'
-                : hit.querySelector('.listview-group-header__name').textContent
+            header
+                ? header.querySelector('.listview-group-header__name').textContent
+                : target.closest('.listview-item') ? 'row' : target.className
         );
     }, true);
 }"""
@@ -421,6 +427,17 @@ def _double_click(page: Page, header: Locator) -> None:
     assert box is not None
     page.mouse.dblclick(box["x"] + 60, box["y"] + box["height"] / 2)
     page.evaluate(_SETTLE_JS)
+
+
+def _marked_text(header: Locator) -> str:
+    marked = header.evaluate(
+        """header => {
+            const root = header.getRootNode();
+            return String(root.getSelection ? root.getSelection() : getSelection());
+        }"""
+    )
+    assert isinstance(marked, str)
+    return marked
 
 
 @pytest.mark.parametrize(
@@ -443,7 +460,6 @@ def test_a_double_click_on_a_header_toggles_all_groups(
     root.scroll_into_view_if_needed()
     expect(opened).to_have_count(12)
     header.evaluate(_PLACE_HEADER_JS, place)
-    page.evaluate(_SETTLE_JS)
     page.evaluate(_LOG_HITS_JS)
 
     before = _top(header)
@@ -460,13 +476,63 @@ def test_a_double_click_on_a_header_toggles_all_groups(
     assert _top(header) == pytest.approx(before, abs=2)
 
     expect(echo(page, "toggle_all")).to_have_text("toggle_all_echo=[]")
-    marked = header.evaluate(
-        """header => {
-            const root = header.getRootNode();
-            return String(root.getSelection ? root.getSelection() : getSelection());
-        }"""
+    assert _marked_text(header) == ""
+
+
+def test_four_fast_clicks_on_a_header_close_and_open_all_groups(page: Page):
+    # The browser counts them 1 to 4. Its default for the third press marks the
+    # whole line.
+    root = _root(page, "toggle_all")
+    header = _header(root, "Group 01")
+    root.scroll_into_view_if_needed()
+    page.evaluate(_SETTLE_JS)
+    box = header.bounding_box()
+    assert box is not None
+    page.mouse.move(box["x"] + 60, box["y"] + box["height"] / 2)
+    for count in range(1, 5):
+        page.mouse.down(click_count=count)
+        page.mouse.up(click_count=count)
+        page.evaluate(_SETTLE_JS)
+        if count == 2:
+            closed = root.locator('[aria-level="1"][aria-expanded="false"]')
+            expect(closed).to_have_count(12)
+    expect(root.locator('[aria-level="1"][aria-expanded="true"]')).to_have_count(12)
+    assert _marked_text(header) == ""
+
+
+@pytest.mark.parametrize("node", ["header", "row"])
+def test_shift_and_an_arrow_key_toggle_all_groups(page: Page, node: str):
+    # Five groups open above the focus. Their rows take their real height only
+    # when they come into view, which must not push the focus out of the frame.
+    root = _root(page, "toggle_all")
+    tree = root.get_by_role("tree")
+    tree.focus()
+    tree.press("Shift+ArrowLeft")
+    expect(root.locator('[aria-level="1"][aria-expanded="false"]')).to_have_count(12)
+    for _ in range(6):
+        tree.press("ArrowDown")
+    if node == "row":
+        tree.press("ArrowRight")  # opens the group
+        tree.press("ArrowRight")  # steps to its first row
+    page.evaluate(_SETTLE_JS)
+
+    tree.press("Shift+ArrowRight")
+    page.evaluate(_SETTLE_JS)
+    expect(root.locator('[aria-level="1"][aria-expanded="true"]')).to_have_count(12)
+    focused = (
+        _header(root, "Group 06")
+        if node == "header"
+        else root.get_by_test_id("stListviewOption-6-0")
     )
-    assert marked == ""
+    expect(tree).to_have_attribute(
+        "aria-activedescendant",
+        "listview-grp-Group 06" if node == "header" else "listview-opt-6-0",
+    )
+    frame = root.locator(".listview-body").bounding_box()
+    box = focused.bounding_box()
+    assert frame is not None and box is not None
+    assert box["y"] >= frame["y"] - 1
+    assert box["y"] + box["height"] <= frame["y"] + frame["height"] + 1
 
 
 def test_search_overrides_collapse(page: Page):

@@ -401,14 +401,24 @@ describe("a double-click on a header", () => {
     expect(expanded()).toEqual(["false", "false"]);
   });
 
-  it("suppresses the browser's default for the second press only", () => {
-    // The default marks a word of the header and moves the focus into a search
-    // field under the pointer.
+  it("suppresses the browser's default for every further press of a run", () => {
+    // The default of the second press marks a word of the header and moves the
+    // focus into a search field under the pointer; the third marks the line.
     setup();
     const header = groupHeader("Fruit");
-    expect(fireEvent.mouseDown(header, { detail: 1 })).toBe(true);
-    fireEvent.click(header, { detail: 1 });
-    expect(fireEvent.mouseDown(header, { detail: 2 })).toBe(false);
+    const kept = [1, 2, 3, 4, 1].map((detail) => {
+      const notPrevented = fireEvent.mouseDown(header, { detail });
+      fireEvent.click(header, { detail });
+      return notPrevented;
+    });
+    expect(kept).toEqual([true, false, false, false, true]);
+  });
+
+  it("keeps the browser's default for a double-click on a row", () => {
+    setup();
+    click(groupHeader("Fruit"), 1);
+    click(rowFor("Carrot"), 1);
+    expect(fireEvent.mouseDown(rowFor("Carrot"), { detail: 2 })).toBe(true);
   });
 
   it("starts a new pair with the third click", () => {
@@ -418,6 +428,21 @@ describe("a double-click on a header", () => {
     click(header, 3);
     expect(expanded()).toEqual(["true", "false"]);
   });
+
+  it.each([
+    ["goes on", 4],
+    ["stops at 3, as Chromium's own counter does", 3],
+  ])(
+    "opens every group with a fast fourth click when the count %s",
+    (_name, detail) => {
+      setup();
+      const header = groupHeader("Fruit");
+      doubleClick(header);
+      click(header, 3);
+      click(header, detail);
+      expect(expanded()).toEqual(["true", "true"]);
+    },
+  );
 
   it("changes the groups that a search hides", () => {
     setup({ enable_search: true });
@@ -2317,6 +2342,46 @@ describe("jump to default before the stylesheet applies", () => {
     body.style.overflowY = "auto";
     nextFrame();
     expect(body.scrollTop).toBe(0); // Apple, the focused row, stays in view
+    expect(pending()).toBe(0);
+  });
+});
+
+describe("Shift+ArrowRight keeps the focus in view", () => {
+  // Opening every group puts rows above the focused header or row. The browser
+  // skips them at an estimated height and gives them their real one a frame
+  // after the scroll brings them into view, which moves the focus again.
+  const { nextFrame, pending } = queueFrames();
+
+  it.each([
+    ["header", ["Fruit", "Veg"], () => groupItem("Veg")],
+    ["row", ["Fruit"], () => rowFor("Carrot")],
+  ])("on a %s", (_name, collapsed_groups, focused) => {
+    const { container } = render(
+      <Listview
+        data={baseData({ collapsible_groups: true, collapsed_groups })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    const body = container.querySelector(".listview-body") as HTMLElement;
+    const place = (top: number) =>
+      stubGeometry(body, focused(), { frame: 100, top, height: 20 });
+    const tree = screen.getByRole("tree");
+    fireEvent.keyDown(tree, { key: "End" });
+    expect(tree).toHaveAttribute("aria-activedescendant", focused().id);
+    while (pending() > 0) {
+      nextFrame();
+    }
+
+    fireEvent.keyDown(tree, { key: "ArrowRight", shiftKey: true });
+    place(500);
+    nextFrame();
+    const estimated = body.scrollTop;
+    place(900);
+    nextFrame();
+    expect(body.scrollTop - estimated).toBe(400);
+    for (let frame = 0; frame < 10; frame += 1) {
+      nextFrame();
+    }
     expect(pending()).toBe(0);
   });
 });

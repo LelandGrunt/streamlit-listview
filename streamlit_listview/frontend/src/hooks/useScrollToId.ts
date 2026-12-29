@@ -25,12 +25,13 @@ const FORGET_WAIT_FRAMES = 4;
 const STYLE_WAIT_FRAMES = 600;
 
 /**
- * How many more frames useScrollToGroup holds a header at its `offset`. The
- * browser sizes a skipped chunk by an estimate (listview.css) and renders it a
- * frame after the scroll brings it into view. With labels of uneven height it
- * then changes its size and moves the header, and the correction can bring the
- * next chunk into view. The bound keeps the hold from fighting the user's own
- * scrolling: six frames are 0.1 seconds at 60 Hz.
+ * How many more frames a scroll with `hold` repeats: the one after every group
+ * opened or closed. The browser sizes a skipped chunk by an estimate
+ * (listview.css) and renders it a frame after the scroll brings it into view.
+ * With labels of uneven height it then changes its size and moves the header or
+ * row, and the correction can bring the next chunk into view. The bound keeps
+ * the hold from fighting the user's own scrolling: six frames are 0.1 seconds
+ * at 60 Hz.
  */
 const HOLD_FRAMES = 6;
 
@@ -110,6 +111,45 @@ function findNode(
   return null;
 }
 
+/** Scrolls `body` once, so that `row` lies where `block` wants it. */
+function scrollToRow(
+  body: HTMLElement,
+  row: Element,
+  block: ScrollBlock,
+): void {
+  const frame = body.clientHeight;
+  const rowBox = row.getBoundingClientRect();
+  const top = contentTop(body, rowBox);
+  if (block === "center") {
+    // Out-of-range assignments are clamped by the browser, so the first
+    // and last rows need no special casing.
+    body.scrollTop = top - (frame - rowBox.height) / 2;
+  } else {
+    // A grouped row's own header is position: sticky; top: 0 — it
+    // paints over the top of the scrollport, so the band where a row is
+    // actually visible starts BELOW it. Bringing a row's top edge to the
+    // frame's top edge parked it exactly under that header: ArrowUp /
+    // Home focused a row the user could not see, and Enter selected it. A
+    // row always renders in a render chunk inside a group block, and the
+    // block's first child is either that header or the rows' own
+    // element (.listview-group-rows), so this is a fixed class-name
+    // check with none of the id-escaping hazards of the row lookup; a
+    // block without a header (the one block of a list without groups)
+    // keeps the frame edge. closest(), not parentElement: a row's parent
+    // is its chunk.
+    const first = (row.closest(".listview-group") as HTMLElement)
+      .firstElementChild as Element;
+    const stickyHeight = first.classList.contains("listview-group-header")
+      ? first.getBoundingClientRect().height
+      : 0;
+    if (top - stickyHeight < body.scrollTop) {
+      body.scrollTop = top - stickyHeight; // above the visible band → top edge in, under the header
+    } else if (top + rowBox.height > body.scrollTop + frame) {
+      body.scrollTop = top + rowBox.height - frame; // below → bottom edge in
+    }
+  }
+}
+
 /**
  * The DOM scroll for a row id, shared by jump-to-default, keyboard navigation
  * and the reveal of an added row. rAF so an auto-expand (or focus-move)
@@ -138,6 +178,8 @@ function findNode(
  * the latest stops at its next frame. useScrollToGroup counts with the same
  * `begin`, so a header the keyboard lands on supersedes a waiting row too.
  *
+ * With `hold`, the scroll repeats for HOLD_FRAMES more frames.
+ *
  * `remeasureRowHeight` is the function useRowHeight returns. The returned
  * callback keeps its identity across renders (its inputs do), which the
  * reveal effect in useAddNewOption relies on.
@@ -146,11 +188,11 @@ export function useScrollToId(
   bodyRef: RefObject<HTMLDivElement | null>,
   remeasureRowHeight: () => void,
   beginRequest: () => () => boolean,
-): (id: Id, block?: ScrollBlock) => void {
+): (id: Id, block?: ScrollBlock, hold?: boolean) => void {
   return useCallback(
-    (id: Id, block: ScrollBlock = "center") => {
+    (id: Id, block: ScrollBlock = "center", hold = false) => {
       const isLatest = beginRequest();
-      const attempt = (framesLeft: number): void => {
+      const attempt = (framesLeft: number, holdLeft: number): void => {
         if (!isLatest()) {
           return;
         }
@@ -175,40 +217,13 @@ export function useScrollToId(
           framesLeft > 0 &&
           (node.parentElement as HTMLElement).classList.contains(FORGET_CLASS)
         ) {
-          requestAnimationFrame(() => attempt(framesLeft - 1));
+          requestAnimationFrame(() => attempt(framesLeft - 1, holdLeft));
           return;
         }
         remeasureRowHeight();
-        const frame = body.clientHeight;
-        const rowBox = node.getBoundingClientRect();
-        const top = contentTop(body, rowBox);
-        if (block === "center") {
-          // Out-of-range assignments are clamped by the browser, so the first
-          // and last rows need no special casing.
-          body.scrollTop = top - (frame - rowBox.height) / 2;
-        } else {
-          // A grouped row's own header is position: sticky; top: 0 — it
-          // paints over the top of the scrollport, so the band where a row is
-          // actually visible starts BELOW it. Bringing a row's top edge to the
-          // frame's top edge parked it exactly under that header: ArrowUp /
-          // Home focused a row the user could not see, and Enter selected it. A
-          // row always renders in a render chunk inside a group block, and the
-          // block's first child is either that header or the rows' own
-          // element (.listview-group-rows), so this is a fixed class-name
-          // check with none of the id-escaping hazards of the row lookup; a
-          // block without a header (the one block of a list without groups)
-          // keeps the frame edge. closest(), not parentElement: a row's parent
-          // is its chunk.
-          const first = (node.closest(".listview-group") as HTMLElement)
-            .firstElementChild as Element;
-          const stickyHeight = first.classList.contains("listview-group-header")
-            ? first.getBoundingClientRect().height
-            : 0;
-          if (top - stickyHeight < body.scrollTop) {
-            body.scrollTop = top - stickyHeight; // above the visible band → top edge in, under the header
-          } else if (top + rowBox.height > body.scrollTop + frame) {
-            body.scrollTop = top + rowBox.height - frame; // below → bottom edge in
-          }
+        scrollToRow(body, node, block);
+        if (holdLeft > 0) {
+          requestAnimationFrame(() => attempt(framesLeft, holdLeft - 1));
         }
       };
       const whenStyled = (framesLeft: number): void => {
@@ -220,7 +235,7 @@ export function useScrollToId(
           requestAnimationFrame(() => whenStyled(framesLeft - 1));
           return;
         }
-        attempt(FORGET_WAIT_FRAMES);
+        attempt(FORGET_WAIT_FRAMES, hold ? HOLD_FRAMES : 0);
       };
       requestAnimationFrame(() => whenStyled(STYLE_WAIT_FRAMES));
     },
@@ -265,11 +280,10 @@ function scrollToHeader(
  * comes back to the frame's top, header and first rows. Measured from the
  * group's block, which is not sticky. The list body only, as in useScrollToId.
  *
- * With `offset`, the header goes to that many px below the frame's top instead,
- * as far as the list can scroll: a double-click on a header opens or closes
- * every group, and the header stays under the pointer (useHeaderClicks). The
- * scroll repeats for HOLD_FRAMES more frames, because the rows it brings into
- * view above the header take their real height only then.
+ * With `hold`, the scroll repeats for HOLD_FRAMES more frames. With `offset`,
+ * the header goes to that many px below the frame's top instead, as far as the
+ * list can scroll: a double-click on a header opens or closes every group, and
+ * the header stays under the pointer (useHeaderClicks).
  *
  * It starts a request with the `beginRequest` useScrollToId gets, so a row
  * request still waiting for its chunk gives up, and a held header gives way to
@@ -278,9 +292,9 @@ function scrollToHeader(
 export function useScrollToGroup(
   bodyRef: RefObject<HTMLDivElement | null>,
   beginRequest: () => () => boolean,
-): (group: GroupKey, offset?: number) => void {
+): (group: GroupKey, hold?: boolean, offset?: number) => void {
   return useCallback(
-    (group: GroupKey, offset?: number) => {
+    (group: GroupKey, hold = false, offset?: number) => {
       const isLatest = beginRequest();
       const attempt = (framesLeft: number): void => {
         const body = bodyRef.current;
@@ -293,8 +307,7 @@ export function useScrollToGroup(
           requestAnimationFrame(() => attempt(framesLeft - 1));
         }
       };
-      const frames = offset === undefined ? 0 : HOLD_FRAMES;
-      requestAnimationFrame(() => attempt(frames));
+      requestAnimationFrame(() => attempt(hold ? HOLD_FRAMES : 0));
     },
     [bodyRef, beginRequest],
   );

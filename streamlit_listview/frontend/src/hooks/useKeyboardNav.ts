@@ -58,11 +58,13 @@ export interface UseKeyboardNavArgs {
   /**
    * Scroll a row into view (container-provided, the same helper the
    * jump-to-default path uses). Called ONLY when a key moves focus — never for
-   * `setFocusToId`, so clicking a row cannot jog the list. Optional.
+   * `setFocusToId`, so clicking a row cannot jog the list. `hold` is true after
+   * a key that opened or closed every group: the rows around the focus still
+   * change their height, so the scroll repeats (useScrollToId). Optional.
    */
-  scrollToId?: ((id: Id) => void) | undefined;
-  /** Scroll a header into view, under the same rule as `scrollToId`. Optional. */
-  scrollToGroup?: ((group: GroupKey) => void) | undefined;
+  scrollToId?: ((id: Id, hold: boolean) => void) | undefined;
+  /** Scroll a header into view, under the same rules as `scrollToId`. Optional. */
+  scrollToGroup?: ((group: GroupKey, hold: boolean) => void) | undefined;
 }
 
 export interface UseKeyboardNavResult {
@@ -334,14 +336,14 @@ export function useKeyboardNav({
   // few ArrowDowns (End leaves it a whole list away) and Enter then selects a
   // row the user cannot see.
   const moveFocusTo = useCallback(
-    (index: number) => {
+    (index: number, hold = false) => {
       const node = elementAt(focusable, index);
       if (node instanceof GroupNode) {
         setFocused({ row: null, group: node.group });
-        scrollToGroup?.(node.group);
+        scrollToGroup?.(node.group, hold);
       } else {
         setFocused({ row: node.id, group: undefined });
-        scrollToId?.(node.id);
+        scrollToId?.(node.id, hold);
       }
     },
     [focusable, setFocused, scrollToId, scrollToGroup],
@@ -362,13 +364,14 @@ export function useKeyboardNav({
 
   // After every group closed or opened: the focus leaves a row that the closing
   // hides for the row's header. The rows around the focus come and go, so the
-  // list scrolls to the focused node also when the focus stays on it.
+  // list scrolls to the focused node also when the focus stays on it, and holds
+  // it in view.
   const refocus = useCallback(
     (collapsed: boolean, current: number) => {
       const hidesRows = collapsed && !searching;
       const target = hidesRows ? headerAt(focusable, current) : current;
       if (target >= 0) {
-        moveFocusTo(target);
+        moveFocusTo(target, true);
       }
     },
     [focusable, moveFocusTo, searching],

@@ -266,14 +266,15 @@ with st.container(width=180):
 
 st.subheader("Toggle all groups")
 # Twelve groups of four rows: closed, their headers are still taller than the
-# frame, so the list can hold a header in place. The first row of each group
-# wraps, so the height the browser assumes for a group out of view is wrong.
+# frame, so the list can hold a header in place. Only the first row of each
+# group is short, so the height the browser assumes for a group out of view,
+# which it takes from the first row of the list, is too small.
 toggled = listview(
     "Toggle all groups",
     [
         {
             "id": f"{group}-{row}",
-            "label": f"Row {row}" if row else "A long label " * 12,
+            "label": "A long label " * 12 if row else "Row 0",
             "group": f"Group {group:02}",
         }
         for group in range(1, 13)

@@ -57,7 +57,7 @@ In all three cases the browser counts the second click as part of a double-click
 
 - The list remembers the group that the first click toggled, and its new state.
 - The second click belongs to that group wherever it lands inside the scroll frame. It selects no row and toggles no other header.
-- "Second click" means an even `event.detail` of 2 or more, right after a click on a header. The time limit is therefore the one set in the user's operating system. A third click starts a new pair.
+- "Second click" means an `event.detail` of 2 or more, right after a click on a header that is not itself a second click. The time limit is therefore the one set in the user's operating system. A third click starts a new pair, also in a browser that stops counting at 3.
 - Every group takes the state, the block without a group and the groups that a search hides included.
 - The clicked header stays under the pointer as far as the list can scroll, so another double-click there reverses the first. The keyboard focus stays on that header.
 - A double-click marks no text in a header.
