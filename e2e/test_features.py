@@ -6,7 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from e2e.conftest import echo, stext
-from e2e.test_accessibility import _violations
+from e2e.test_accessibility import _assert_accessible
 
 # The harness e2e/conftest.py serves for this module.
 APP_FILE = Path(__file__).with_name("app_features.py")
@@ -227,13 +227,10 @@ def test_a_listview_shows_the_texts_it_is_given(page: Page):
     field.fill("42")
     field.press("Enter")
     expect(hint).to_have_text("Höchstens 2 auswählbar. Zuerst eine Option abwählen.")
-    # The one finding does not depend on the texts: the toggle writes in the
-    # theme's primary color, and Streamlit's #ff4b4b misses 4.5:1 on white. When
-    # a change of its color fixes that, expect no finding here.
+    # Away from the toggle: its hover tint lowers the contrast of the label.
+    page.mouse.move(0, 0)
     page.wait_for_timeout(300)  # the frame's colors transition for 0.15 s
-    findings = [(v["rule"], v["target"]) for v in _violations(page, root)]
-    assert [rule for rule, _ in findings] == ["color-contrast"], findings
-    assert "data-other-label" in findings[0][1], findings  # the toggle's label
+    _assert_accessible(page, root)
 
 
 def test_collapsible_group_toggles(page: Page):
