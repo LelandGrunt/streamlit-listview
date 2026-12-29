@@ -859,7 +859,7 @@ describe("Milestone C feature styling", () => {
     );
   });
 
-  it("reserves the room of the toggle's larger label beside a pinned search field", () => {
+  it("reserves the room of the toggle's larger label", () => {
     // The toggle holds both labels in one grid cell, the one it does not show
     // hidden, so a click changes neither its width nor its height. The line
     // breaks when that width and the field's basis do not both fit. A break at
@@ -874,9 +874,7 @@ describe("Milestone C feature styling", () => {
     expect(field).toMatch(/flex:\s*1 1 calc\(7\.5rem \+ 2px\)/);
     expect(field).toMatch(/min-width:\s*0/);
     const other =
-      css.match(
-        /\n\.listview-search\s*~\s*\.listview-select-all::after\s*\{[^}]*\}/g,
-      ) ?? [];
+      css.match(/\n\.listview-select-all::after\s*\{[^}]*\}/g) ?? [];
     expect(other.join()).toMatch(/content:\s*attr\(data-other-label\)/);
     expect(other.join()).toMatch(/visibility:\s*hidden/);
   });

@@ -30,6 +30,7 @@ _INSTANCE_NAME = {
     "wide_selectall": "Wide pinned with Select all",
     "german": "German texts",
     "long_word": "One long word",
+    "toggle_alone": "Toggle alone",
 }
 
 
@@ -111,10 +112,10 @@ def _search_layout(root) -> dict[str, Any]:
             const style = getComputedStyle(input);
             const toggle = part.querySelector('.listview-select-all');
             const t = toggle && toggle.getBoundingClientRect();
-            // the label itself: a word that does not break runs out of its
+            // the text itself: a word that does not break runs out of its
             // button, whose own box still fits the frame
             const text = document.createRange();
-            text.selectNodeContents(toggle || input);
+            text.selectNodeContents(toggle ? toggle.firstElementChild : input);
             const l = text.getBoundingClientRect();
             return {
                 frame: part.getBoundingClientRect().right,
@@ -207,6 +208,52 @@ def test_the_select_all_toggle_moves_below_a_narrow_search_field(
         if wrapped:
             assert abs(layout["label"]["right"] - field["right"]) < 1, layout
         assert layout["text_room"] >= 48, layout  # 3rem
+
+
+def test_a_click_on_a_toggle_without_a_search_field_moves_nothing(page: Page):
+    # "Alles auswählen" fits one line of the 140 px frame and "Auswahl aufheben"
+    # needs two, so the header must hold two lines from the start.
+    root = _root(page, "toggle_alone")
+    toggle = root.get_by_test_id("stListviewSelectAllToggle")
+    toggle.scroll_into_view_if_needed()
+    toggle.hover()
+
+    def measure() -> dict[str, Any]:
+        page.wait_for_timeout(200)
+        return toggle.evaluate(
+            """toggle => {
+                const box = (e) => {
+                    const {left, top, right, bottom} = e.getBoundingClientRect();
+                    return {left, top, right, bottom};
+                };
+                const text = document.createRange();
+                text.selectNodeContents(toggle.firstElementChild);
+                const tinted = [toggle, ...toggle.children].filter(
+                    (e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)');
+                return {
+                    header: box(toggle.closest('.listview-header')),
+                    toggle: box(toggle),
+                    label: box(text),
+                    tints: tinted.map(box),
+                };
+            }"""
+        )
+
+    before = measure()
+    toggle.click()
+    expect(toggle).to_have_text("Auswahl aufheben")
+    after = measure()
+    assert after["header"] == before["header"], (before, after)
+    assert after["toggle"] == before["toggle"], (before, after)
+    for layout in (before, after):
+        box, label = layout["toggle"], layout["label"]
+        assert label["right"] <= box["right"] <= layout["header"]["right"], layout
+        middle = (box["top"] + box["bottom"]) / 2
+        assert abs((label["top"] + label["bottom"]) / 2 - middle) < 1, layout
+        assert len(layout["tints"]) == 1, layout
+    # The room for the other label is no part of the look: the hover tint ends
+    # 0.5rem past the one-line label. A label that wraps fills the frame.
+    assert abs(before["tints"][0]["right"] - before["label"]["right"] - 8) < 1, before
 
 
 def test_a_listview_shows_the_texts_it_is_given(page: Page):

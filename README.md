@@ -400,7 +400,20 @@ if texts is None:  # neither English nor German
 
 Three parameters win over `texts` when you pass them: `search_placeholder` over the key of the same name, `ungrouped_label` likewise, and `placeholder` over `no_options`.
 
-The translated `ungrouped_label` is the name of that header everywhere. To collapse its block, name the translated header in `collapsed_groups`, such as `["Sonstige"]`. A group of your own with that name joins the block.
+The translated `ungrouped_label` is the name of that header everywhere, and a group of your own with that name joins its block. To start with the block collapsed, name the header of the picked language in `collapsed_groups`:
+
+```python
+texts = pick_texts(TEXTS, st.context.locale)
+header = (texts or {}).get("ungrouped_label", "Other")
+listview(
+    "City",
+    [{"id": "Berlin", "group": "Germany"}, "Paris"],
+    collapsible_groups=True,
+    collapsed_groups=[header],
+    texts=texts,
+    key="city",
+)
+```
 
 Three names that only a screen reader speaks stay English: "Search" for the search field, "Clear search" for its button, and "Help for" with the label for the help icon.
 

@@ -92,7 +92,7 @@ The rules:
 ## Texts and the pinned header
 
 - **Components take every visible text from the payload:** `data.texts`, `search_placeholder`, `ungrouped_label` and `placeholder`. Python resolves them (`streamlit_listview/CLAUDE.md`, *Texts*), so write no English default here. Three accessible names stay English: "Search", "Clear search" and "Help for" with the label.
-- **Beside a pinned search field, the toggle takes the size of the larger of its two labels.** `data-other-label` carries the label it does not show, and `::after` holds the room for it, hidden. A click swaps the labels, and without that room the field would change its width or the toggle its line.
+- **The toggle always has the size of the larger of its two labels.** `data-other-label` carries the label it does not show, and `::after` holds the room for it, hidden. A click swaps the labels, and without that room a longer label could wrap and move the list under the pointer, or shift the edge of a pinned search field. The label's `span` carries the hover tint and the focus ring, so the spare room shows nowhere.
 - **The header wraps by the labels, not at a fixed width.** The field's `flex-basis` keeps room for 3rem of text, and the toggle moves to its own line when both do not fit. A fixed width fits the labels of one language only.
 
 ## Markdown safety

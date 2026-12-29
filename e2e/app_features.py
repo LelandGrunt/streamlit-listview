@@ -233,3 +233,15 @@ with st.container(width=180):
         },
         key="long_word",
     )
+# Without a search field the toggle stands alone in the header, here in the
+# frame that the narrowest sidebar leaves. Only its second label wraps.
+with st.container(width=140):
+    listview(
+        "Toggle alone",
+        [1, 2, 3],
+        selection_mode="multi",
+        select_all=True,
+        height=120,
+        texts=GERMAN,
+        key="toggle_alone",
+    )

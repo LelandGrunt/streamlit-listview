@@ -83,6 +83,17 @@ def test_readme_documents_every_text_key():
         assert english in section, english
 
 
+def test_readme_collapses_the_translated_header_in_every_language():
+    """pick_texts gives each user another header, or None for English, so a
+    fixed name in collapsed_groups collapses the block for one language only."""
+    section = README.split("### Texts and languages", 1)[1].split("\n### ", 1)[0]
+    header = _first(r"(?m)^header = (.+)$", section)
+    for texts, name in (({"ungrouped_label": "Sonstige"}, "Sonstige"), ({}, "Other")):
+        assert eval(header, {"texts": texts}) == name
+    assert eval(header, {"texts": None}) == "Other"
+    assert "collapsed_groups=[header]" in section
+
+
 def test_readme_python_examples_compile():
     """Syntax guard: every ```python fenced block in the README must compile —
     a typo'd example (stray comma, unclosed paren, v1-era API pseudo-code)

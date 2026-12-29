@@ -1128,45 +1128,51 @@
 }
 
 /* The caller's texts can be of any length: a label wider than the frame wraps
-   inside the button, and a word wider than the frame breaks. */
+   inside the button, and a word wider than the frame breaks.
+   The button holds both of its labels in one grid cell, the one it does not show
+   hidden, so it always has the size of the larger one. Otherwise the click that
+   brings the longer label could wrap it and move the list under the pointer, or
+   shift the edge of a pinned search field.
+   The span of the label carries the padding, the hover tint and the focus ring,
+   so the room for the other label shows nowhere. visibility: hidden keeps that
+   label out of the accessible name too. */
 .listview-select-all {
+  display: inline-grid;
+  align-items: center;
+  justify-items: start;
   flex: 0 0 auto;
   max-width: 100%;
-  padding: 0.25rem 0.5rem;
+  padding: 0;
   font: inherit;
   font-size: calc(var(--st-base-font-size, 1rem) * 0.875);
+  text-align: start;
   color: var(--st-primary-color, #ff4b4b);
   background: none;
   border: none;
-  border-radius: var(--st-base-radius, 0.5rem);
   cursor: pointer;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* Beside a pinned search field the toggle holds both of its labels in one grid
-   cell, the one it does not show hidden, so it always has the size of the larger
-   one. Otherwise the click that brings the longer label would shift the field's
-   edge, or wrap the line and move the list under the pointer. Without the field
-   nothing depends on the size, and the button keeps its label's.
-   The label ends at the right edge of its cell, and the auto margin keeps the
-   button at the right edge of the header also on a line of its own. The shorter
-   label would otherwise stand indented there by the room of the longer one.
-   visibility: hidden also keeps the second label out of the accessible name. */
+.listview-select-all > span,
+.listview-select-all::after {
+  grid-area: 1 / 1;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--st-base-radius, 0.5rem);
+}
+.listview-select-all::after {
+  content: attr(data-other-label);
+  visibility: hidden;
+}
+/* Beside a pinned search field the label ends at the right edge of the button,
+   and the auto margin keeps the button at the right edge of the header also on a
+   line of its own. The shorter label would otherwise stand indented there by the
+   room of the longer one. */
 .listview-search ~ .listview-select-all {
-  display: inline-grid;
   margin-inline-start: auto;
   justify-items: end;
   text-align: end;
 }
-.listview-search ~ .listview-select-all > span,
-.listview-search ~ .listview-select-all::after {
-  grid-area: 1 / 1;
-}
-.listview-search ~ .listview-select-all::after {
-  content: attr(data-other-label);
-  visibility: hidden;
-}
-.listview-select-all:hover:not(:disabled) {
+.listview-select-all:hover:not(:disabled) > span {
   background: color-mix(
     in srgb,
     var(--st-primary-color, #ff4b4b) 12%,
@@ -1175,6 +1181,8 @@
 }
 .listview-select-all:focus-visible {
   outline: none;
+}
+.listview-select-all:focus-visible > span {
   box-shadow: 0 0 0 2px var(--st-primary-color, #ff4b4b);
 }
 .listview-select-all:disabled {
