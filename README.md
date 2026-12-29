@@ -334,17 +334,17 @@ listview(
 
 It takes a dict with any of these keys. A missing key keeps the English text.
 
-| Key                    | English text                                                                  | Where it shows                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `search_placeholder`   | "Search"                                                                      | In the empty search field.                                                                          |
-| `ungrouped_label`      | "Other"                                                                       | As the header of the options without a group.                                                       |
-| `no_options`           | "No options to select"                                                        | Instead of the list, when `options` is empty and `accept_new_options=False`.                        |
-| `add_option`           | "Add option"                                                                  | In the empty add field of `accept_new_options`. A screen reader speaks it as the name of the field. |
-| `select_all`           | "Select all"                                                                  | On the toggle of `select_all`.                                                                      |
-| `deselect_all`         | "Deselect all"                                                                | On the same toggle, once every option that it covers is selected.                                   |
-| `whole_number_hint`    | "Enter a whole number"                                                        | Below the add field, when all options are `int` and the user enters something else.                 |
-| `disabled_option_hint` | "That option is disabled"                                                     | Below the add field, when the user enters a disabled option.                                        |
-| `max_selections_hint`  | "You can only select up to {max_selections} options. Remove an option first." | Below the add field, when the selection is full. The number replaces `{max_selections}`.            |
+| Key                    | English text                                                                  | Where it shows                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `search_placeholder`   | "Search"                                                                      | In the empty search field.                                                                                     |
+| `ungrouped_label`      | "Other"                                                                       | As the header of the options without a group.                                                                  |
+| `no_options`           | "No options to select"                                                        | Instead of the list, when `options` is empty and `accept_new_options=False`.                                   |
+| `add_option`           | "Add option"                                                                  | In the empty add field of `accept_new_options`. A screen reader speaks it as the name of the field.            |
+| `select_all`           | "Select all"                                                                  | On the toggle of `select_all`.                                                                                 |
+| `deselect_all`         | "Deselect all"                                                                | On the same toggle, once every option that it covers is selected, or some are and `max_selections` is reached. |
+| `whole_number_hint`    | "Enter a whole number"                                                        | Below the add field, when all options are `int` and the user enters something else.                            |
+| `disabled_option_hint` | "That option is disabled"                                                     | Below the add field, when the user enters a disabled option.                                                   |
+| `max_selections_hint`  | "You can only select up to {max_selections} options. Remove an option first." | Below the add field, when the selection is full. The number replaces `{max_selections}`.                       |
 
 Your `max_selections_hint` has one form for every number, so choose a wording that suits 1 as well as 5: "Höchstens {max_selections} auswählbar" needs no plural.
 
@@ -414,6 +414,8 @@ listview(
     key="city",
 )
 ```
+
+If you check your code with a type checker, annotate the table: `TEXTS: dict[str, ListviewTexts] = {...}`. `ListviewTexts`, which the package exports, names the nine keys, so your editor completes them and the type checker reports a misspelled one. A plain `dict[str, str]` works too.
 
 Three names that only a screen reader speaks stay English: "Search" for the search field, "Clear search" for its button, and "Help for" with the label for the help icon.
 

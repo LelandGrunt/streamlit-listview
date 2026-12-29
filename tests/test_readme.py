@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "gif"))
 
 import push_gate
+import streamlit_listview
 import verify_wheel
 from scenarios import SCENARIOS
 from streamlit_listview._texts import ENGLISH_TEXTS
@@ -74,6 +75,11 @@ def test_readme_documents_every_public_param():
             f"README does not document the listview() parameter {name!r} "
             "(it must appear in backticks)"
         )
+
+
+def test_readme_names_every_public_name():
+    for name in streamlit_listview.__all__:
+        assert f"`{name}`" in README or f"def {name}(" in README, name
 
 
 def test_readme_documents_every_text_key():
