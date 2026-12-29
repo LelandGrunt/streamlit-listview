@@ -13,7 +13,7 @@ the body could not scroll yet, and the list stayed at its top.
 import re
 from pathlib import Path
 
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Page, Route
 
 # The harness e2e/conftest.py serves for this module, with its listview
 # awaited before each test.
@@ -22,6 +22,22 @@ APP_FILE = Path(__file__).with_name("app_jump_remount.py")
 FAR_DEFAULT = "item-00987"
 # The component's stylesheet (index-[hash].css), not Streamlit's own.
 COMPONENT_CSS = re.compile(r"streamlit_listview\.listview/index-[^/]*\.css")
+
+# The remounted list's default row, once it shows selected. Streamlit shows the
+# old list beside the new one until the script run ends, and both hold the row;
+# the harness's key carries the default, so it names the new list. The page
+# searches natively on every frame: a Playwright locator that finds nothing yet
+# waits longer between its tries, and took over 5 s in a slowed-down browser.
+_REMOUNTED_ROW_JS = """
+(id) => {
+  const host = document.querySelector(
+    `.st-key-jump_${id} [data-testid="stBidiComponentIsolated"]`,
+  );
+  return host?.shadowRoot?.querySelector(
+    `[data-testid="stListviewOption-${id}"][aria-selected="true"]`,
+  );
+}
+"""
 
 # True once the row lies centered in the list body, the published row height
 # matches the first row, and the scroll range is the rendered list's. The
@@ -47,9 +63,8 @@ _CENTERED_JS = """
 
 def _remount_to(page: Page, default: str) -> None:
     page.get_by_test_id("stRadio").get_by_text(default, exact=True).click()
-    row = page.get_by_test_id(f"stListviewOption-{default}")
-    expect(row).to_have_attribute("aria-selected", "true")
-    page.wait_for_function(_CENTERED_JS, arg=row.element_handle(), timeout=10_000)
+    row = page.wait_for_function(_REMOUNTED_ROW_JS, arg=default, timeout=10_000)
+    page.wait_for_function(_CENTERED_JS, arg=row, timeout=10_000)
 
 
 def test_remount_centers_a_far_default(page: Page):
