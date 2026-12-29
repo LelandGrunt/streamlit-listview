@@ -224,8 +224,10 @@ def build_snippet(config, options, builtin_dataset):
     arg_lines = [f"    {_pyval(config['label'])},", "    options,"]
     arg_lines += [f"    {k}={v}," for k, v in head_kwargs]
     # Split into lines, so that the sidebar's indentation below reaches each one.
+    # Not splitlines(): it also splits at U+0085, U+2028 and U+2029, which _pyval
+    # leaves inside a string literal.
     for k, v in _value_kwargs(config):
-        arg_lines += f"    {k}={v},".splitlines()
+        arg_lines += f"    {k}={v},".split("\n")
     arg_lines.append('    key="demo_listview",')
 
     # The listview(...) call block. When the demo renders the widget in the

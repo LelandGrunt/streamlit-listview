@@ -428,6 +428,18 @@ def test_the_snippet_shows_the_texts_as_a_literal(sidebar):
     compile(code, "<snippet>", "exec")
 
 
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_the_snippet_keeps_a_text_with_a_unicode_line_separator(separator):
+    """str.splitlines() also splits at these characters, which JSON leaves as
+    they are, and cut the string literal in two."""
+    text = f"Pick{separator}one"
+    code = codegen.build_snippet(
+        _cfg(placeholder=text, sidebar=True), _OPTS, builtin_dataset=False
+    )
+    values = [n.value for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Constant)]
+    assert text in values
+
+
 def test_the_snippet_omits_the_english_texts():
     assert "texts" not in codegen.build_snippet(
         _cfg(texts=None), _OPTS, builtin_dataset=False
