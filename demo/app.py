@@ -984,11 +984,12 @@ SECTIONS = {
 }
 
 
-def render_demo():  # noqa: C901 -- older than the complexity limit; split it when you next change it
-    demo_col, config_col = st.columns([2, 1], gap="large")
+def _render_config():
+    """The configuration panel, and the dataset it leaves behind.
 
-    # Render configuration first so the demo column knows the option ids/groups.
-    #
+    Returns the data source, the options with their ids and groups, whether they
+    are the built-in ones, and the build time of a timed source in ms.
+    """
     # The inner st.container() is load-bearing. Since Streamlit 1.63, st.pills
     # and st.segmented_control placed *directly* in a column default to
     # wrap=False: one row that scrolls horizontally with its scrollbar hidden,
@@ -997,7 +998,7 @@ def render_demo():  # noqa: C901 -- older than the complexity limit; split it wh
     # again — every control in the panel at once, and unlike passing wrap=True
     # (a 1.63+ parameter) it keeps the demo running on its Streamlit >= 1.56
     # floor (see demo/README.md).
-    with config_col, st.container():
+    with st.container():
         st.subheader(":material/tune: Configuration")
         # A switched-off Theme picker drops out of the pills; a session still
         # on it falls back to the default section (st.pills resets a value
@@ -1027,14 +1028,11 @@ def render_demo():  # noqa: C901 -- older than the complexity limit; split it wh
 
         if render_section is not None:
             render_section(cfg, ids, groups)
+    return source, options, ids, groups, builtin, large_build_ms
 
-    # Reconcile cfg for the live call AFTER the active section has rendered, so
-    # selection_mode / search / groups reflect THIS run (their toggles live in
-    # render_basic / render_search / render_groups; an off-screen section can't
-    # self-correct). Running it here — not before the dispatch — is what lets a
-    # multi->single switch clear the multi-only params with the new mode, and a
-    # data-source change drop ids/groups that no longer exist, before the API
-    # call and the remount key read them.
+
+def _reconcile_config(ids, groups):
+    """Fit the settings of off-screen sections to this run's mode and dataset."""
     if cfg["selection_mode"] == "multi":
         cfg["default"] = coerce_multi_default(cfg["default"], ids)
     else:
@@ -1050,8 +1048,9 @@ def render_demo():  # noqa: C901 -- older than the complexity limit; split it wh
             g for g in cfg["collapsed_groups"] if g in groups
         ] or None
 
-    target = st.sidebar if cfg["sidebar"] else demo_col
 
+def _widget_key():
+    """The live widget's key, which carries every setting that needs a remount."""
     # The selection lives in the component's frontend React state, so it
     # only clears/re-seeds on remount — and a v2 component remounts when its
     # key changes. Four mount-time things therefore fold into the key:
@@ -1070,11 +1069,164 @@ def render_demo():  # noqa: C901 -- older than the complexity limit; split it wh
     # !r, not str(): values str() collapses (None vs the option id "None",
     # 1 vs "1") must still render distinct keys, or the remount never fires
     # and the picked default is silently never applied.
-    widget_key = (
+    return (
         f"demo_listview::{dataset.dataset_identity(cfg)}"
         f"::{cfg['collapsed_groups']!r}::{cfg['default']!r}"
         f"::r{st.session_state['demo_reset_nonce']}"
     )
+
+
+def _render_listview(options, fmt_probe, widget_key):
+    """The live widget; returns its selection."""
+    st.subheader(":material/play_circle: Live component")
+    try:
+        return listview(
+            cfg["label"],
+            options,
+            selection_mode=cfg["selection_mode"],
+            default=cfg["default"],
+            format_func=fmt_probe,
+            enable_search=cfg["enable_search"],
+            pin_search=cfg["pin_search"],
+            search_placeholder=cfg["search_placeholder"] or None,
+            collapsible_groups=cfg["collapsible_groups"],
+            collapsed_groups=cfg["collapsed_groups"],
+            ungrouped_label=cfg["ungrouped_label"] or None,
+            sort=cfg["sort"],
+            sort_ascending=cfg["sort_ascending"],
+            accept_new_options=cfg["accept_new_options"],
+            max_selections=cfg["max_selections"],
+            select_all=cfg["select_all"],
+            placeholder=cfg["placeholder"] or None,
+            height=cfg["height"],
+            item_height=cfg["item_height"],
+            content_font_size=cfg["content_font_size"],
+            width=cfg["width"],
+            show_grid_lines=cfg["show_grid_lines"],
+            help=cfg["help"] or None,
+            disabled=cfg["disabled"],
+            label_visibility=cfg["label_visibility"],
+            on_change=data.make_on_change() if cfg["on_change"] else None,
+            key=widget_key,
+        )
+    except ValueError as exc:
+        st.error(f"listview raised: {exc}", icon=":material/error:")
+        st.stop()
+
+
+def _render_notes(source, options, fmt_probe, large_build_ms):
+    """What the current settings do or measure, below the live widget."""
+    # A preset listview never called changed nothing on screen: every option
+    # carried its own label. Say so, rather than letting the control look
+    # broken, and offer rows it can label.
+    if fmt_probe is not None and options and fmt_probe.calls == 0:
+        st.warning(
+            f"The **{cfg['format_preset']}** preset has no effect here: every "
+            "option carries its own `label`, and an explicit label always wins "
+            "over `format_func`. The formatter only labels options without one.",
+            icon=":material/label_off:",
+        )
+        st.button(
+            "Load an example without labels",
+            icon=":material/dataset:",
+            on_click=_load_label_free_example,
+            help=(
+                "Switch **Data** to **Custom** with rows that carry no "
+                "`label`, so the preset labels them."
+            ),
+            key="demo_load_label_free_example",
+        )
+
+    if source.empty_caption:
+        st.caption(
+            "No options → the list shows the **placeholder** text "
+            "(set it under Basic ▸ Placeholder)."
+        )
+
+    if large_build_ms is not None:
+        st.caption(
+            f"Built and indexed {len(options):,} items in {large_build_ms:.1f} ms "
+            "(server-side: generate + derive ids/groups, cached per size — only "
+            "the first rerun at a given size pays the full cost). Scroll, "
+            "search, and select to feel the frontend response."
+        )
+
+    if cfg["on_change"]:
+        st.caption(f"on_change fired {st.session_state['demo_change_count']} time(s).")
+
+
+def _render_selection(selected, widget_key):
+    """The selection, and the button that resets it."""
+    if has_selection(selected):
+        count = len(selected) if isinstance(selected, list) else 1
+        st.success(f"{count} selected", icon=":material/check_circle:")
+        if isinstance(selected, (dict, list)):
+            st.json(selected)
+        else:
+            # Single mode returns the option itself. With str options a new
+            # entry (accept_new_options) comes back as the plain typed string,
+            # and st.json() treats a bare string as serialized JSON and tries
+            # to parse it on the frontend, so render scalars with st.write.
+            st.write(selected)
+        # Reset sits with the result so it reads as an action on the current
+        # selection, and only shows once something is selected.
+        if st.button(
+            "Reset selection",
+            icon=":material/restart_alt:",
+            help="Clears the live selection. If a Default is configured, the widget re-seeds to it.",
+            key="cfg_reset",
+        ):
+            # Bump the nonce so the widget key changes and the component
+            # remounts — the only way to clear its frontend-held selection.
+            # (Popping the key clears the stale Python-side value too.)
+            st.session_state.pop(widget_key, None)
+            st.session_state["demo_reset_nonce"] += 1
+            st.session_state["demo_change_count"] = 0
+            # Flag the reset so the next run can explain a re-seeded Default.
+            st.session_state["demo_just_reset"] = True
+            st.rerun()
+    else:
+        st.caption("Nothing selected yet.")
+
+
+def _render_reset_note():
+    """Why the list is not empty right after a reset."""
+    # After a reset, the widget re-seeds to its configured Default, so the
+    # list won't be empty if one is set. Explain that here so the lingering
+    # selection doesn't look like the reset failed.
+    if st.session_state.get("demo_just_reset"):
+        st.session_state["demo_just_reset"] = False
+        d = cfg["default"]
+        # Same "is this a real value, not just a falsy one" question the
+        # selection above asks, and the same falsy-id trap (id 0 / "") — so
+        # reuse the one helper that encodes it.
+        if has_selection(d):
+            shown = ", ".join(map(str, d)) if isinstance(d, list) else str(d)
+            st.info(
+                "Reset re-seeded the list to the configured **Default** "
+                f"(`{shown}`), so it isn't empty. Clear the Default under "
+                "**Basic ▸ Default** to reset to nothing.",
+                icon=":material/info:",
+            )
+
+
+def render_demo():
+    demo_col, config_col = st.columns([2, 1], gap="large")
+
+    # Render configuration first so the demo column knows the option ids/groups.
+    with config_col:
+        source, options, ids, groups, builtin, large_build_ms = _render_config()
+
+    # Reconcile cfg for the live call AFTER the active section has rendered, so
+    # selection_mode / search / groups reflect THIS run (their toggles live in
+    # render_basic / render_search / render_groups; an off-screen section can't
+    # self-correct). Running it here — not before the dispatch — is what lets a
+    # multi->single switch clear the multi-only params with the new mode, and a
+    # data-source change drop ids/groups that no longer exist, before the API
+    # call and the remount key read them.
+    _reconcile_config(ids, groups)
+
+    widget_key = _widget_key()
     # .get: None is "no formatter", and so is a name no longer in the presets.
     fmt = data.FORMAT_PRESETS.get(cfg["format_preset"])
     # The live call gets the preset wrapped, so the demo learns whether listview
@@ -1091,135 +1243,15 @@ def render_demo():  # noqa: C901 -- older than the complexity limit; split it wh
     # state (search text, scroll, collapse) resets with the remount. The
     # selection result, Reset, and generated code always stay in the main
     # demo column below.
-    with target:
-        st.subheader(":material/play_circle: Live component")
-        try:
-            selected = listview(
-                cfg["label"],
-                options,
-                selection_mode=cfg["selection_mode"],
-                default=cfg["default"],
-                format_func=fmt_probe,
-                enable_search=cfg["enable_search"],
-                pin_search=cfg["pin_search"],
-                search_placeholder=cfg["search_placeholder"] or None,
-                collapsible_groups=cfg["collapsible_groups"],
-                collapsed_groups=cfg["collapsed_groups"],
-                ungrouped_label=cfg["ungrouped_label"] or None,
-                sort=cfg["sort"],
-                sort_ascending=cfg["sort_ascending"],
-                accept_new_options=cfg["accept_new_options"],
-                max_selections=cfg["max_selections"],
-                select_all=cfg["select_all"],
-                placeholder=cfg["placeholder"] or None,
-                height=cfg["height"],
-                item_height=cfg["item_height"],
-                content_font_size=cfg["content_font_size"],
-                width=cfg["width"],
-                show_grid_lines=cfg["show_grid_lines"],
-                help=cfg["help"] or None,
-                disabled=cfg["disabled"],
-                label_visibility=cfg["label_visibility"],
-                on_change=data.make_on_change() if cfg["on_change"] else None,
-                key=widget_key,
-            )
-        except ValueError as exc:
-            st.error(f"listview raised: {exc}", icon=":material/error:")
-            st.stop()
+    with st.sidebar if cfg["sidebar"] else demo_col:
+        selected = _render_listview(options, fmt_probe, widget_key)
 
     with demo_col:
         if cfg["sidebar"]:
             st.caption("↩ The live widget is rendered in the sidebar.")
-
-        # A preset listview never called changed nothing on screen: every option
-        # carried its own label. Say so, rather than letting the control look
-        # broken, and offer rows it can label.
-        if fmt_probe is not None and options and fmt_probe.calls == 0:
-            st.warning(
-                f"The **{cfg['format_preset']}** preset has no effect here: every "
-                "option carries its own `label`, and an explicit label always wins "
-                "over `format_func`. The formatter only labels options without one.",
-                icon=":material/label_off:",
-            )
-            st.button(
-                "Load an example without labels",
-                icon=":material/dataset:",
-                on_click=_load_label_free_example,
-                help=(
-                    "Switch **Data** to **Custom** with rows that carry no "
-                    "`label`, so the preset labels them."
-                ),
-                key="demo_load_label_free_example",
-            )
-
-        if source.empty_caption:
-            st.caption(
-                "No options → the list shows the **placeholder** text "
-                "(set it under Basic ▸ Placeholder)."
-            )
-
-        if large_build_ms is not None:
-            st.caption(
-                f"Built and indexed {len(options):,} items in {large_build_ms:.1f} ms "
-                "(server-side: generate + derive ids/groups, cached per size — only "
-                "the first rerun at a given size pays the full cost). Scroll, "
-                "search, and select to feel the frontend response."
-            )
-
-        if cfg["on_change"]:
-            st.caption(
-                f"on_change fired {st.session_state['demo_change_count']} time(s)."
-            )
-
-        if has_selection(selected):
-            count = len(selected) if isinstance(selected, list) else 1
-            st.success(f"{count} selected", icon=":material/check_circle:")
-            if isinstance(selected, (dict, list)):
-                st.json(selected)
-            else:
-                # Single mode returns the option itself. With str options a new
-                # entry (accept_new_options) comes back as the plain typed string,
-                # and st.json() treats a bare string as serialized JSON and tries
-                # to parse it on the frontend, so render scalars with st.write.
-                st.write(selected)
-            # Reset sits with the result so it reads as an action on the current
-            # selection, and only shows once something is selected.
-            if st.button(
-                "Reset selection",
-                icon=":material/restart_alt:",
-                help="Clears the live selection. If a Default is configured, the widget re-seeds to it.",
-                key="cfg_reset",
-            ):
-                # Bump the nonce so the widget key changes and the component
-                # remounts — the only way to clear its frontend-held selection.
-                # (Popping the key clears the stale Python-side value too.)
-                st.session_state.pop(widget_key, None)
-                st.session_state["demo_reset_nonce"] += 1
-                st.session_state["demo_change_count"] = 0
-                # Flag the reset so the next run can explain a re-seeded Default.
-                st.session_state["demo_just_reset"] = True
-                st.rerun()
-        else:
-            st.caption("Nothing selected yet.")
-
-        # After a reset, the widget re-seeds to its configured Default, so the
-        # list won't be empty if one is set. Explain that here so the lingering
-        # selection doesn't look like the reset failed.
-        if st.session_state.get("demo_just_reset"):
-            st.session_state["demo_just_reset"] = False
-            d = cfg["default"]
-            # Same "is this a real value, not just a falsy one" question the
-            # selection above asks, and the same falsy-id trap (id 0 / "") — so
-            # reuse the one helper that encodes it.
-            if has_selection(d):
-                shown = ", ".join(map(str, d)) if isinstance(d, list) else str(d)
-                st.info(
-                    "Reset re-seeded the list to the configured **Default** "
-                    f"(`{shown}`), so it isn't empty. Clear the Default under "
-                    "**Basic ▸ Default** to reset to nothing.",
-                    icon=":material/info:",
-                )
-
+        _render_notes(source, options, fmt_probe, large_build_ms)
+        _render_selection(selected, widget_key)
+        _render_reset_note()
         st.subheader(":material/code: Generated code")
         st.code(build_snippet(cfg, options, builtin), language="python")
 

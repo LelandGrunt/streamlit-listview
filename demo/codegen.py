@@ -154,7 +154,8 @@ def _large_options_block(n):
     )
 
 
-def build_snippet(config, options, builtin_dataset):  # noqa: C901 -- older than the complexity limit; split it when you next change it
+def _callables(config):
+    """The definitions above the call, and the kwargs that name them."""
     defs = []  # function-definition blocks placed above the call
     head_kwargs = []  # raw-identifier kwargs: format_func, on_change
 
@@ -175,6 +176,11 @@ def build_snippet(config, options, builtin_dataset):  # noqa: C901 -- older than
         )
         head_kwargs.append(("on_change", "on_change"))
 
+    return defs, head_kwargs
+
+
+def _value_kwargs(config):
+    """The kwargs that differ from listview()'s defaults, as source text."""
     value_kwargs = []
     for name, default in _DEFAULTS.items():
         skip = _SKIP_WHEN.get(name)
@@ -192,9 +198,30 @@ def build_snippet(config, options, builtin_dataset):  # noqa: C901 -- older than
             continue
         value_kwargs.append((name, _pyval(value)))
 
+    return value_kwargs
+
+
+def _options_source(config, options, builtin_dataset):
+    """The ``options = ...`` statement for the configured data source."""
+    if dataset.DATA_SOURCES[config["data_source"]].snippet_comprehension:
+        return _large_options_block(config.get("large_size", 1000))
+    # Keep any built-in option the default references so the snippet runs.
+    default_cfg = config.get("default")
+    if default_cfg is None:
+        keep_ids = ()
+    elif isinstance(default_cfg, list):
+        keep_ids = tuple(default_cfg)
+    else:
+        keep_ids = (default_cfg,)
+    return _options_block(options, builtin_dataset, keep_ids)
+
+
+def build_snippet(config, options, builtin_dataset):
+    defs, head_kwargs = _callables(config)
+
     arg_lines = [f"    {_pyval(config['label'])},", "    options,"]
     arg_lines += [f"    {k}={v}," for k, v in head_kwargs]
-    arg_lines += [f"    {k}={v}," for k, v in value_kwargs]
+    arg_lines += [f"    {k}={v}," for k, v in _value_kwargs(config)]
     arg_lines.append('    key="demo_listview",')
 
     # The listview(...) call block. When the demo renders the widget in the
@@ -210,18 +237,7 @@ def build_snippet(config, options, builtin_dataset):  # noqa: C901 -- older than
     for block in defs:
         parts.append(block)
         parts.append("")
-    if dataset.DATA_SOURCES[config["data_source"]].snippet_comprehension:
-        parts.append(_large_options_block(config.get("large_size", 1000)))
-    else:
-        # Keep any built-in option the default references so the snippet runs.
-        default_cfg = config.get("default")
-        if default_cfg is None:
-            keep_ids = ()
-        elif isinstance(default_cfg, list):
-            keep_ids = tuple(default_cfg)
-        else:
-            keep_ids = (default_cfg,)
-        parts.append(_options_block(options, builtin_dataset, keep_ids))
+    parts.append(_options_source(config, options, builtin_dataset))
     parts.append("")
     parts.extend(call_lines)
     parts.append("")
