@@ -2138,10 +2138,15 @@ function groupItem(name: string): HTMLElement {
 
 /**
  * Hold requestAnimationFrame callbacks until the test runs the next frame, for
- * the tests that step through scrollToId's waits. Call it inside a describe: it
- * installs the queue before each test there.
+ * the tests that step through scrollToId's waits. `settle` runs the frames for
+ * which a scroll repeats, and fails when callbacks remain after them. Call it
+ * inside a describe: it installs the queue before each test there.
  */
-function queueFrames(): { nextFrame: () => void; pending: () => number } {
+function queueFrames(): {
+  nextFrame: () => void;
+  pending: () => number;
+  settle: () => void;
+} {
   let frames: FrameRequestCallback[] = [];
   beforeEach(() => {
     frames = [];
@@ -2150,15 +2155,22 @@ function queueFrames(): { nextFrame: () => void; pending: () => number } {
       return frames.length;
     });
   });
+  const nextFrame = () => {
+    const due = frames;
+    frames = [];
+    for (const callback of due) {
+      callback(0);
+    }
+  };
   return {
-    nextFrame: () => {
-      const due = frames;
-      frames = [];
-      for (const callback of due) {
-        callback(0);
-      }
-    },
+    nextFrame,
     pending: () => frames.length,
+    settle: () => {
+      for (let frame = 0; frame < 10; frame += 1) {
+        nextFrame();
+      }
+      expect(frames).toHaveLength(0);
+    },
   };
 }
 
@@ -2297,7 +2309,7 @@ describe("jump to default before the stylesheet applies", () => {
   // fetches the stylesheet again, so on a slow connection the sheet arrives
   // frames after the first commit. A scrollTop written before then is lost and
   // the default stays out of view, so the jump waits for the sheet.
-  const { nextFrame, pending } = queueFrames();
+  const { nextFrame, pending, settle } = queueFrames();
 
   function jumpBeforeTheSheet() {
     const setStateValue = vi.fn();
@@ -2359,47 +2371,229 @@ describe("jump to default before the stylesheet applies", () => {
     body.style.overflowY = "auto";
     nextFrame();
     expect(body.scrollTop).toBe(0); // Apple, the focused row, stays in view
-    expect(pending()).toBe(0);
+    settle();
   });
 });
 
-describe("Shift+ArrowRight keeps the focus in view", () => {
-  // Opening every group puts rows above the focused header or row. The browser
-  // skips them at an estimated height and gives them their real one a frame
-  // after the scroll brings them into view, which moves the focus again.
-  const { nextFrame, pending } = queueFrames();
+describe("a scroll holds its target in view", () => {
+  // The browser skips the rows out of view at an estimated height and gives
+  // them their real one a frame after the scroll brings them into view, which
+  // moves the target again.
+  const { nextFrame, pending, settle } = queueFrames();
+  const press = (key: string, shiftKey = false) =>
+    fireEvent.keyDown(screen.getByRole("tree"), { key, shiftKey });
 
-  it.each([
-    ["header", ["Fruit", "Veg"], () => groupItem("Veg")],
-    ["row", ["Fruit"], () => rowFor("Carrot")],
-  ])("on a %s", (_name, collapsed_groups, focused) => {
+  it.each<[string, Partial<ListviewData>, () => void, () => HTMLElement]>([
+    ["End on a row", {}, () => press("End"), () => rowFor("Carrot")],
+    [
+      "End on a header",
+      { collapsed_groups: ["Veg"] },
+      () => press("End"),
+      () => groupItem("Veg"),
+    ],
+    [
+      "an arrow key",
+      { default_ids: ["carrot"] },
+      () => {
+        fireEvent.click(rowFor("Carrot"));
+        press("ArrowUp"); // Veg's header
+        press("ArrowUp");
+      },
+      () => rowFor("Banana"),
+    ],
+    [
+      "Shift+ArrowRight on a header",
+      { collapsed_groups: ["Fruit", "Veg"] },
+      () => {
+        press("End");
+        press("ArrowRight", true);
+      },
+      () => groupItem("Veg"),
+    ],
+    [
+      "Shift+ArrowRight on a row",
+      { collapsed_groups: ["Fruit"] },
+      () => {
+        press("End");
+        press("ArrowRight", true);
+      },
+      () => rowFor("Carrot"),
+    ],
+    [
+      "the jump to a default",
+      { default_ids: ["carrot"] },
+      () => {},
+      () => rowFor("Carrot"),
+    ],
+    [
+      "the reveal of an added row",
+      { accept_new_options: true, selection_mode: "multi" },
+      () => {
+        const input = screen.getByTestId("stListviewNewOption");
+        fireEvent.change(input, { target: { value: "Mango" } });
+        fireEvent.keyDown(input, { key: "Enter" });
+      },
+      () => rowFor("Mango"),
+    ],
+  ])("after %s", (_name, overrides, act, target) => {
     const { container } = render(
       <Listview
-        data={baseData({ collapsible_groups: true, collapsed_groups })}
+        data={baseData({ collapsible_groups: true, ...overrides })}
         setStateValue={vi.fn()}
       />,
     );
     const body = container.querySelector(".listview-body") as HTMLElement;
     const place = (top: number) =>
-      stubGeometry(body, focused(), { frame: 100, top, height: 20 });
-    const tree = screen.getByRole("tree");
-    fireEvent.keyDown(tree, { key: "End" });
-    expect(tree).toHaveAttribute("aria-activedescendant", focused().id);
-    while (pending() > 0) {
-      nextFrame();
-    }
-
-    fireEvent.keyDown(tree, { key: "ArrowRight", shiftKey: true });
+      stubGeometry(body, target(), { frame: 100, top, height: 20 });
+    act();
     place(500);
     nextFrame();
     const estimated = body.scrollTop;
     place(900);
     nextFrame();
     expect(body.scrollTop - estimated).toBe(400);
-    for (let frame = 0; frame < 10; frame += 1) {
-      nextFrame();
-    }
+    settle();
+  });
+
+  it("stops once the list has unmounted", () => {
+    const { container, unmount } = render(
+      <Listview
+        data={baseData({ collapsible_groups: true })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    const body = container.querySelector(".listview-body") as HTMLElement;
+    press("End"); // Carrot
+    stubGeometry(body, rowFor("Carrot"), { frame: 100, top: 500, height: 20 });
+    nextFrame();
+    unmount();
+    nextFrame();
     expect(pending()).toBe(0);
+  });
+
+  it("leaves a row taller than the frame where the scroll put it", () => {
+    // Only one of its edges fits. Each repeat would otherwise bring in the
+    // edge that the one before pushed out, and the row would flicker.
+    const { container } = render(
+      <Listview
+        data={baseData({ collapsible_groups: true })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    const body = container.querySelector(".listview-body") as HTMLElement;
+    press("End"); // Carrot
+    stubGeometry(body, rowFor("Carrot"), { frame: 100, top: 500, height: 150 });
+    nextFrame();
+    expect(body.scrollTop).toBe(550); // 500 + 150 - 100
+    nextFrame();
+    expect(body.scrollTop).toBe(550); // not 500, its top edge
+    settle();
+  });
+});
+
+describe("a scroll in a list that does not show yet", () => {
+  // Below the fold, in a closed expander or in a tab that is not open, the
+  // browser renders no row, so the scroll finds estimated heights or no
+  // geometry at all. The list scrolls again once it shows.
+  const { nextFrame, settle } = queueFrames();
+  let observers: { fire: (isIntersecting: boolean) => void; live: boolean }[];
+
+  beforeEach(() => {
+    observers = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        private readonly state;
+        constructor(callback: IntersectionObserverCallback) {
+          this.state = {
+            live: false,
+            fire: (isIntersecting: boolean) =>
+              callback(
+                [{ isIntersecting } as IntersectionObserverEntry],
+                this as unknown as IntersectionObserver,
+              ),
+          };
+          observers.push(this.state);
+        }
+        observe() {
+          this.state.live = true;
+        }
+        disconnect() {
+          this.state.live = false;
+        }
+      },
+    );
+  });
+
+  /** Jumps to Carrot, whose row the browser renders only if `rendered`. */
+  function jump(rendered: boolean) {
+    const { container, unmount } = render(
+      <Listview
+        data={baseData({ default_ids: ["carrot"] })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    const body = container.querySelector(".listview-body") as HTMLElement;
+    const carrot = rowFor("Carrot");
+    const place = (top: number) =>
+      stubGeometry(body, carrot, { frame: 100, top, height: 20 });
+    const show = (visible: boolean) => {
+      carrot.checkVisibility = () => visible;
+    };
+    show(rendered);
+    place(500);
+    settle();
+    return { body, place, show, unmount };
+  }
+
+  it("scrolls again when the list shows, until the row renders", () => {
+    const { body, place, show } = jump(false);
+    expect(body.scrollTop).toBe(460); // 500 - (100 - 20)/2
+    expect(observers).toHaveLength(1);
+
+    place(900);
+    observers[0]?.fire(false); // the observer reports once at the start
+    settle();
+    expect(body.scrollTop).toBe(0);
+
+    observers[0]?.fire(true); // the list's first px show, the row does not
+    settle();
+    expect(body.scrollTop).toBe(860);
+    expect(observers).toHaveLength(1);
+    expect(observers[0]?.live).toBe(true);
+
+    show(true);
+    place(1200);
+    observers[0]?.fire(true);
+    settle();
+    expect(body.scrollTop).toBe(1160);
+    expect(observers[0]?.live).toBe(false);
+  });
+
+  it("waits for nothing when the row has rendered", () => {
+    jump(true);
+    expect(observers).toHaveLength(0);
+  });
+
+  it("gives way to a later scroll", () => {
+    const { body, place, show } = jump(false);
+    show(true);
+    fireEvent.click(rowFor("Apple"));
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Home" });
+    settle();
+    place(900);
+    observers[0]?.fire(true);
+    nextFrame();
+    expect(body.scrollTop).toBe(0);
+    expect(observers[0]?.live).toBe(false);
+  });
+
+  it("stops once the list has unmounted", () => {
+    const { unmount } = jump(false);
+    unmount();
+    observers[0]?.fire(true);
+    settle();
+    expect(observers[0]?.live).toBe(false);
   });
 });
 
@@ -2407,7 +2601,7 @@ describe("only the latest scroll request moves the list", () => {
   // Each scroll waits a frame, and a row whose chunk forgets its height waits
   // up to four more. A request made in the meantime must win: an older one
   // that scrolled after it moved the list away from the focused node.
-  const { nextFrame, pending } = queueFrames();
+  const { nextFrame, settle } = queueFrames();
   const FORGET = "listview-chunk--forget";
 
   /** Apple at the top of the content, Carrot at 260, scrolled to 200. */
@@ -2438,7 +2632,7 @@ describe("only the latest scroll request moves the list", () => {
     expect(listbox.getAttribute("aria-activedescendant")).toBe(
       "listview-opt-apple",
     );
-    expect(pending()).toBe(0);
+    settle();
   });
 
   it("lets a header the keyboard lands on win over an older row request", () => {
@@ -2457,7 +2651,7 @@ describe("only the latest scroll request moves the list", () => {
     carrotChunk.classList.remove(FORGET);
     nextFrame();
     expect(body.scrollTop).toBe(0);
-    expect(pending()).toBe(0);
+    settle();
   });
 });
 
@@ -4020,7 +4214,7 @@ describe("keyboard scroll stays inside the list body", () => {
     // inside such a chunk, on the rerun that changed it, therefore has to wait
     // until the class is gone before it measures the row, or it scrolls to
     // wherever a zero rect puts it.
-    const { nextFrame, pending } = queueFrames();
+    const { nextFrame } = queueFrames();
     const FORGET = "listview-chunk--forget";
 
     it("measures the row only once its chunk has forgotten", () => {
@@ -4056,7 +4250,6 @@ describe("keyboard scroll stays inside the list body", () => {
       fireEvent.keyDown(screen.getByRole("listbox"), { key: "End" });
       nextFrame();
       expect(body.scrollTop).toBe(180);
-      expect(pending()).toBe(0); // no second frame requested
     });
   });
 

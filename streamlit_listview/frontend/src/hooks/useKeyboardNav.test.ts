@@ -395,11 +395,11 @@ describe("group headers in a tree", () => {
   it("scrolls a header a key lands on through scrollToGroup", () => {
     const { press, scrollToId, scrollToGroup } = setup();
     press("ArrowDown");
-    expect(scrollToGroup).toHaveBeenLastCalledWith("Fruit", false);
+    expect(scrollToGroup).toHaveBeenLastCalledWith("Fruit");
     expect(scrollToId).not.toHaveBeenCalled();
     press("End");
     press("ArrowUp");
-    expect(scrollToGroup).toHaveBeenLastCalledWith(null, false);
+    expect(scrollToGroup).toHaveBeenLastCalledWith(null);
   });
 
   it("toggles a focused header with Enter or Space and selects nothing", () => {
@@ -425,7 +425,7 @@ describe("group headers in a tree", () => {
     act(() => result.current.setFocusToGroup(null));
     press("ArrowRight");
     expect(focusOf(result.current)).toBe("x");
-    expect(scrollToId).toHaveBeenLastCalledWith("x", false);
+    expect(scrollToId).toHaveBeenLastCalledWith("x");
     expect(onToggleGroup).not.toHaveBeenCalled();
   });
 
@@ -459,7 +459,7 @@ describe("group headers in a tree", () => {
     act(() => result.current.setFocusToId("cherry"));
     expect(press("ArrowLeft").preventDefault).toHaveBeenCalled();
     expect(focusOf(result.current)).toEqual(header("Fruit"));
-    expect(scrollToGroup).toHaveBeenLastCalledWith("Fruit", false);
+    expect(scrollToGroup).toHaveBeenLastCalledWith("Fruit");
     expect(onToggleGroup).not.toHaveBeenCalled();
   });
 
@@ -499,7 +499,7 @@ describe("group headers in a tree", () => {
       act(() => nav.result.current.setFocusToId("cherry"));
       pressAll(nav, "ArrowLeft");
       expect(focusOf(nav.result.current)).toEqual(header("Fruit"));
-      expect(nav.scrollToGroup.mock.calls).toEqual([["Fruit", true]]);
+      expect(nav.scrollToGroup.mock.calls).toEqual([["Fruit"]]);
     });
 
     it("closes all groups and stays on a header", () => {
@@ -507,7 +507,7 @@ describe("group headers in a tree", () => {
       act(() => nav.result.current.setFocusToGroup("Fruit"));
       pressAll(nav, "ArrowLeft");
       expect(focusOf(nav.result.current)).toEqual(header("Fruit"));
-      expect(nav.scrollToGroup.mock.calls).toEqual([["Fruit", true]]);
+      expect(nav.scrollToGroup.mock.calls).toEqual([["Fruit"]]);
     });
 
     it("opens all groups and stays on a row", () => {
@@ -515,7 +515,7 @@ describe("group headers in a tree", () => {
       act(() => nav.result.current.setFocusToId("cherry"));
       pressAll(nav, "ArrowRight");
       expect(focusOf(nav.result.current)).toBe("cherry");
-      expect(nav.scrollToId.mock.calls).toEqual([["cherry", true]]);
+      expect(nav.scrollToId.mock.calls).toEqual([["cherry"]]);
     });
 
     it("stays on a row that a search shows in its closed group", () => {
@@ -523,7 +523,7 @@ describe("group headers in a tree", () => {
       act(() => nav.result.current.setFocusToId("cherry"));
       pressAll(nav, "ArrowLeft");
       expect(focusOf(nav.result.current)).toBe("cherry");
-      expect(nav.scrollToId.mock.calls).toEqual([["cherry", true]]);
+      expect(nav.scrollToId.mock.calls).toEqual([["cherry"]]);
     });
 
     it("focuses and scrolls nothing while nothing is focused", () => {
@@ -589,13 +589,13 @@ describe("scrolling the keyboard-focused row into view", () => {
       useKeyboardNav({ nodes: items, onSelect: vi.fn(), scrollToId }),
     );
     act(() => result.current.onKeyDown(keyEvent("ArrowDown")));
-    expect(scrollToId).toHaveBeenLastCalledWith("a", false);
+    expect(scrollToId).toHaveBeenLastCalledWith("a");
     act(() => result.current.onKeyDown(keyEvent("End")));
-    expect(scrollToId).toHaveBeenLastCalledWith(4, false);
+    expect(scrollToId).toHaveBeenLastCalledWith(4);
     act(() => result.current.onKeyDown(keyEvent("ArrowUp")));
-    expect(scrollToId).toHaveBeenLastCalledWith("c", false);
+    expect(scrollToId).toHaveBeenLastCalledWith("c");
     act(() => result.current.onKeyDown(keyEvent("Home")));
-    expect(scrollToId).toHaveBeenLastCalledWith("a", false);
+    expect(scrollToId).toHaveBeenLastCalledWith("a");
     expect(scrollToId).toHaveBeenCalledTimes(4);
   });
 

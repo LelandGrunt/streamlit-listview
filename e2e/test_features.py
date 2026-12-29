@@ -423,11 +423,18 @@ def _top(header: Locator) -> float:
 
 def _double_click(page: Page, header: Locator) -> None:
     """A double-click with the mouse. Both clicks go to the point where the
-    header stood, wherever the first click moves it, as a user's do."""
+    header stood, wherever the first click moves it, as a user's do.
+
+    The rows settle before the second click. While they still move, its press and
+    its release can hit two rows, and the browser then sends the click to the
+    listbox that holds both."""
     box = header.bounding_box()
     assert box is not None
-    page.mouse.dblclick(box["x"] + 60, box["y"] + box["height"] / 2)
-    page.evaluate(_SETTLE_JS)
+    page.mouse.move(box["x"] + 60, box["y"] + box["height"] / 2)
+    for count in (1, 2):
+        page.mouse.down(click_count=count)
+        page.mouse.up(click_count=count)
+        page.evaluate(_SETTLE_JS)
 
 
 def _marked_text(header: Locator) -> str:

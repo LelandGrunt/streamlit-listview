@@ -8,7 +8,7 @@ export interface UseHeaderClicksArgs {
   collapse: UseCollapseResult;
   setFocusToGroup: (group: GroupKey) => void;
   /** Holds the group's header `offset` px below the frame's top (useScrollToGroup). */
-  scrollToGroup: (group: GroupKey, hold: boolean, offset: number) => void;
+  scrollToGroup: (group: GroupKey, offset: number) => void;
 }
 
 export interface UseHeaderClicksResult {
@@ -90,7 +90,7 @@ export function useHeaderClicks({
     if (first !== null) {
       event.stopPropagation();
       collapse.setAll(first.collapsed);
-      scrollToGroup(first.group, true, first.offset);
+      scrollToGroup(first.group, first.offset);
     }
   };
 
