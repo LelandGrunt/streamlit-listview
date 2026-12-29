@@ -26,7 +26,9 @@ parameters into ten sections, which a row of pills switches between: Basic,
 Data, Appearance, Layout, Behavior, Search, Groups, Sorting, Formatting and
 Theme. Every parameter but `args`, `kwargs` and `key` has a control:
 `format_func` offers five presets, and `on_change` shows a toast and counts the
-changes. The generated code updates as you change settings.
+changes. The **Language of the texts** control in the **Behavior** section passes
+German or French texts to `texts`. The generated code updates as you change
+settings.
 
 The **Data source** control in the **Data** section offers four datasets:
 **Built-in cities**, **Custom** (options you paste), **Empty**, and **Large**, a

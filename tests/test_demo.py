@@ -17,6 +17,8 @@ import data
 import dataset
 import parsing
 import themes
+import translations
+from streamlit_listview._texts import ENGLISH_TEXTS, validate_texts
 
 
 def test_dataset_shape():
@@ -408,6 +410,36 @@ def test_snippet_includes_non_defaults():
     assert "pin_search=True," in code
     assert "max_selections=3," in code
     assert "width=500," in code
+
+
+@pytest.mark.parametrize("sidebar", [False, True])
+def test_the_snippet_shows_the_texts_as_a_literal(sidebar):
+    texts = {"add_option": "Option hinzufügen", "select_all": "Alles auswählen"}
+    code = codegen.build_snippet(
+        _cfg(texts=texts, sidebar=sidebar), _OPTS, builtin_dataset=False
+    )
+    pad = "    " * (2 if sidebar else 1)
+    assert (
+        f"{pad}texts={{\n"
+        f'{pad}    "add_option": "Option hinzufügen",\n'
+        f'{pad}    "select_all": "Alles auswählen",\n'
+        f"{pad}}},\n"
+    ) in code
+    compile(code, "<snippet>", "exec")
+
+
+def test_the_snippet_omits_the_english_texts():
+    assert "texts" not in codegen.build_snippet(
+        _cfg(texts=None), _OPTS, builtin_dataset=False
+    )
+
+
+def test_every_translation_is_complete():
+    assert list(translations.LANGUAGES.values()) == [None, *translations.TEXTS]
+    for texts in translations.TEXTS.values():
+        validate_texts(texts)
+        assert list(texts) == list(ENGLISH_TEXTS)
+        assert "{max_selections}" in texts["max_selections_hint"]
 
 
 def test_snippet_skips_inapplicable_params():

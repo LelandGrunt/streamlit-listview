@@ -20,13 +20,14 @@ if str(DEMO_DIR) not in sys.path:
 import data
 import dataset
 import themes
+import translations
 from codegen import DEPENDENT_PARAMS, build_snippet
 from parsing import (
     coerce_multi_default,
     coerce_single_default,
     has_selection,
 )
-from streamlit_listview import listview
+from streamlit_listview import listview, pick_texts
 
 try:
     LISTVIEW_VERSION = version("streamlit-listview")
@@ -97,6 +98,7 @@ DEFAULT_CONFIG = {
     "accept_new_options": False,
     "max_selections": None,
     "select_all": False,
+    "texts_language": "English",
     "enable_search": True,
     "pin_search": False,
     "search_placeholder": "",
@@ -808,6 +810,18 @@ def render_behavior(cfg, ids, groups):
         # post-dispatch reconciliation (it must run even when this section is
         # off-screen). Here we only explain why the controls are hidden.
         st.caption("Max selections and Select all apply in multi-selection mode.")
+    languages = list(translations.LANGUAGES)
+    cfg["texts_language"] = st.selectbox(
+        "Language of the texts",
+        languages,
+        languages.index(cfg["texts_language"]),
+        help=(
+            "Replace the listview's own texts through `texts`, such as the text of "
+            "the add field. An app picks them by the user's locale with "
+            "`pick_texts(TEXTS, st.context.locale)`."
+        ),
+        key="cfg_texts_language",
+    )
 
 
 def render_search(cfg, ids, groups):
@@ -1098,6 +1112,7 @@ def _render_listview(options, fmt_probe, widget_key):
             max_selections=cfg["max_selections"],
             select_all=cfg["select_all"],
             placeholder=cfg["placeholder"] or None,
+            texts=cfg["texts"],
             height=cfg["height"],
             item_height=cfg["item_height"],
             content_font_size=cfg["content_font_size"],
@@ -1225,6 +1240,9 @@ def render_demo():
     # data-source change drop ids/groups that no longer exist, before the API
     # call and the remount key read them.
     _reconcile_config(ids, groups)
+    cfg["texts"] = pick_texts(
+        translations.TEXTS, translations.LANGUAGES[cfg["texts_language"]]
+    )
 
     widget_key = _widget_key()
     # .get: None is "no formatter", and so is a name no longer in the presets.

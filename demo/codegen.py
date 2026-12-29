@@ -196,7 +196,9 @@ def _value_kwargs(config):
         # empty string as `default` is an id, and the live call passes it on.
         if isinstance(value, str) and value == "" and name != "default":
             continue
-        value_kwargs.append((name, _pyval(value)))
+        # One entry per line for a dict (texts), indented as a kwarg of the call.
+        literal = _pylit(value, 1) if isinstance(value, dict) else _pyval(value)
+        value_kwargs.append((name, literal))
 
     return value_kwargs
 
@@ -221,7 +223,9 @@ def build_snippet(config, options, builtin_dataset):
 
     arg_lines = [f"    {_pyval(config['label'])},", "    options,"]
     arg_lines += [f"    {k}={v}," for k, v in head_kwargs]
-    arg_lines += [f"    {k}={v}," for k, v in _value_kwargs(config)]
+    # Split into lines, so that the sidebar's indentation below reaches each one.
+    for k, v in _value_kwargs(config):
+        arg_lines += f"    {k}={v},".splitlines()
     arg_lines.append('    key="demo_listview",')
 
     # The listview(...) call block. When the demo renders the widget in the
