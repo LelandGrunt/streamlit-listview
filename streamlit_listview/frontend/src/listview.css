@@ -965,28 +965,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  /* The size container for the toggle's line break below. */
-  container: listview-header / inline-size;
 }
-/* Search grows to fill; the toggle keeps its label's width at the right edge.
+/* Search grows to fill; the toggle keeps its width at the right edge. The basis
+   is the least width that leaves room for text: 3rem of text, 3.5rem that the
+   input's padding keeps for the glyph and the clear button, 1rem of the field's
+   own padding and the input's 2px border. When the basis and the toggle do not
+   both fit, the toggle wraps to a line of its own. The toggle's width is the
+   same for both of its labels (see .listview-select-all), so a click never
+   moves it to another line.
    A flex item keeps min-width: auto and so never shrinks below its content: the
    input's intrinsic width of about 20 characters held the field near 230 px,
    and in a narrow sidebar it ran out past the frame. min-width: 0 lets it
    shrink; the input inside carries min-width: 0 too. */
 .listview-header > .listview-search {
-  flex: 1;
+  flex: 1 1 calc(7.5rem + 2px);
   min-width: 0;
-}
-/* The input's padding keeps 3.5rem for the glyph and the clear button, so a
-   narrow field beside the toggle leaves no room for text. Below 13.5rem of
-   header width the field takes the whole line and the toggle wraps to a line
-   of its own; above it, the field keeps 3rem for text even beside the wider
-   label, "Deselect all". The header's width decides, never the label's, so a
-   click that changes the label never moves the toggle to another line. */
-@container listview-header (max-width: 13.5rem) {
-  .listview-header > .listview-search {
-    flex-basis: 100%;
-  }
 }
 /* The seam between header and body is a divider INSIDE the one control, not
    part of its outline, so it must not light up when focus paints the outline
@@ -1134,8 +1127,11 @@
   box-shadow: 0 0 0 2px var(--st-primary-color, #ff4b4b);
 }
 
+/* The caller's texts can be of any length: a label wider than the frame wraps
+   inside the button, and a word wider than the frame breaks. */
 .listview-select-all {
   flex: 0 0 auto;
+  max-width: 100%;
   padding: 0.25rem 0.5rem;
   font: inherit;
   font-size: calc(var(--st-base-font-size, 1rem) * 0.875);
@@ -1144,7 +1140,31 @@
   border: none;
   border-radius: var(--st-base-radius, 0.5rem);
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Beside a pinned search field the toggle holds both of its labels in one grid
+   cell, the one it does not show hidden, so it always has the size of the larger
+   one. Otherwise the click that brings the longer label would shift the field's
+   edge, or wrap the line and move the list under the pointer. Without the field
+   nothing depends on the size, and the button keeps its label's.
+   The label ends at the right edge of its cell, and the auto margin keeps the
+   button at the right edge of the header also on a line of its own. The shorter
+   label would otherwise stand indented there by the room of the longer one.
+   visibility: hidden also keeps the second label out of the accessible name. */
+.listview-search ~ .listview-select-all {
+  display: inline-grid;
+  margin-inline-start: auto;
+  justify-items: end;
+  text-align: end;
+}
+.listview-search ~ .listview-select-all > span,
+.listview-search ~ .listview-select-all::after {
+  grid-area: 1 / 1;
+}
+.listview-search ~ .listview-select-all::after {
+  content: attr(data-other-label);
+  visibility: hidden;
 }
 .listview-select-all:hover:not(:disabled) {
   background: color-mix(

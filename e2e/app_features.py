@@ -15,6 +15,20 @@ OPTIONS = [
     {"id": "tuna", "label": "Tuna", "group": "Fish"},
 ]
 
+GERMAN = {
+    "search_placeholder": "Suchen",
+    "ungrouped_label": "Sonstige",
+    "no_options": "Keine Optionen verfügbar",
+    "add_option": "Option hinzufügen",
+    "select_all": "Alles auswählen",
+    "deselect_all": "Auswahl aufheben",
+    "whole_number_hint": "Nur ganze Zahlen eingeben",
+    "disabled_option_hint": "Diese Option steht nicht zur Wahl",
+    "max_selections_hint": (
+        "Höchstens {max_selections} auswählbar. Zuerst eine Option abwählen."
+    ),
+}
+
 st.title("streamlit-listview e2e features app")
 
 st.subheader("Search")
@@ -182,4 +196,40 @@ with st.container(width=300):
         select_all=True,
         height=120,
         key="wide_selectall",
+    )
+
+st.subheader("German texts")
+# 240 px is a listview in Streamlit's default sidebar. Beside the German labels
+# the search field has no room for text there, so the toggle takes its own line.
+with st.container(width=240):
+    german = listview(
+        "German texts",
+        [1, 2, 3],
+        selection_mode="multi",
+        enable_search=True,
+        pin_search=True,
+        select_all=True,
+        accept_new_options=True,
+        max_selections=2,
+        height=120,
+        texts=GERMAN,
+        key="german",
+    )
+st.text(f"german_echo={german!r}")
+# A German compound has no space to break at, and this one is wider than the
+# frame, so the toggle must break inside the word.
+with st.container(width=180):
+    listview(
+        "One long word",
+        OPTIONS,
+        selection_mode="multi",
+        enable_search=True,
+        pin_search=True,
+        select_all=True,
+        height=120,
+        texts={
+            "select_all": "Listeneintragsgesamtauswahl",
+            "deselect_all": "Listeneintragsgesamtauswahlaufhebung",
+        },
+        key="long_word",
     )

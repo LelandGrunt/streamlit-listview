@@ -859,16 +859,26 @@ describe("Milestone C feature styling", () => {
     );
   });
 
-  it("moves the Select all toggle below the search field by the header's width alone", () => {
-    // The header is the size container, and only its width decides: a flex
-    // wrap that followed the toggle's label would move "Deselect all" onto a
-    // line of its own after a click, and the list would shift under the pointer.
+  it("reserves the room of the toggle's larger label beside a pinned search field", () => {
+    // The toggle holds both labels in one grid cell, the one it does not show
+    // hidden, so a click changes neither its width nor its height. The line
+    // breaks when that width and the field's basis do not both fit. A break at
+    // a fixed header width fitted "Deselect all" only.
+    expect(css).not.toMatch(/@container\s+listview-header/);
+    expect(css).not.toMatch(/container:\s*listview-header/);
     const header = css.match(/\.listview-header\s*\{[^}]*\}/)?.[0] ?? "";
-    expect(header).toMatch(/container:\s*listview-header\s*\/\s*inline-size/);
     expect(header).toMatch(/flex-wrap:\s*wrap/);
-    expect(css).toMatch(
-      /@container\s+listview-header\s*\(\s*max-width:\s*13\.5rem\s*\)\s*\{\s*\.listview-header\s*>\s*\.listview-search\s*\{[^}]*flex-basis:\s*100%/,
-    );
+    const field =
+      css.match(/\.listview-header\s*>\s*\.listview-search\s*\{[^}]*\}/)?.[0] ??
+      "";
+    expect(field).toMatch(/flex:\s*1 1 calc\(7\.5rem \+ 2px\)/);
+    expect(field).toMatch(/min-width:\s*0/);
+    const other =
+      css.match(
+        /\n\.listview-search\s*~\s*\.listview-select-all::after\s*\{[^}]*\}/g,
+      ) ?? [];
+    expect(other.join()).toMatch(/content:\s*attr\(data-other-label\)/);
+    expect(other.join()).toMatch(/visibility:\s*hidden/);
   });
 
   it("styles the add row's refusal hint like st.caption, with no box while empty", () => {

@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from e2e.conftest import echo, stext
+from e2e.test_accessibility import _violations
 
 # The harness e2e/conftest.py serves for this module.
 APP_FILE = Path(__file__).with_name("app_features.py")
@@ -27,6 +28,8 @@ _INSTANCE_NAME = {
     "narrow_pinned": "Narrow pinned",
     "narrow_selectall": "Narrow pinned with Select all",
     "wide_selectall": "Wide pinned with Select all",
+    "german": "German texts",
+    "long_word": "One long word",
 }
 
 
@@ -108,6 +111,11 @@ def _search_layout(root) -> dict[str, Any]:
             const style = getComputedStyle(input);
             const toggle = part.querySelector('.listview-select-all');
             const t = toggle && toggle.getBoundingClientRect();
+            // the label itself: a word that does not break runs out of its
+            // button, whose own box still fits the frame
+            const text = document.createRange();
+            text.selectNodeContents(toggle || input);
+            const l = text.getBoundingClientRect();
             return {
                 frame: part.getBoundingClientRect().right,
                 part_height: part.getBoundingClientRect().height,
@@ -122,39 +130,56 @@ def _search_layout(root) -> dict[str, Any]:
                     - parseFloat(style.paddingLeft)
                     - parseFloat(style.paddingRight),
                 toggle: t && {left: t.left, top: t.top, right: t.right},
+                label: t && {left: l.left, right: l.right},
             };
         }"""
     )
 
 
 @pytest.mark.parametrize(
-    "instance", ["narrow_inflow", "narrow_pinned", "narrow_selectall"]
+    ("instance", "has_toggle"),
+    [
+        ("narrow_inflow", False),
+        ("narrow_pinned", False),
+        ("narrow_selectall", True),
+        ("german", True),
+        ("long_word", True),
+    ],
 )
-def test_the_search_field_fits_a_narrow_frame(page: Page, instance: str):
-    # The harness puts each list in a 180 px container, narrower than the
-    # search input's intrinsic width. The field and the Select all toggle must
+def test_the_search_field_fits_a_narrow_frame(
+    page: Page, instance: str, has_toggle: bool
+):
+    # The harness puts each list in a container of 180 or 240 px. The narrower
+    # one is below the search input's intrinsic width. The field and the Select all toggle must
     # shrink into the part of the frame that holds them, the pinned header or
     # the scroll body, and the field must keep room for text. A pinned field
     # once kept about 230 px and ran out past the frame's right border.
     layout = _search_layout(_root(page, instance))
-    controls = [layout["input"]] + ([layout["toggle"]] if layout["toggle"] else [])
-    assert len(controls) == (2 if instance == "narrow_selectall" else 1)
+    controls = [layout["input"]]
+    if has_toggle:
+        controls += [layout["toggle"], layout["label"]]
     assert all(c["right"] <= layout["frame"] for c in controls), layout
     assert layout["text_room"] >= 48, layout  # 3rem
 
 
 @pytest.mark.parametrize(
-    ("instance", "wrapped"),
-    [("narrow_selectall", True), ("wide_selectall", False)],
+    ("instance", "wrapped", "after_click"),
+    [
+        ("narrow_selectall", True, "Deselect all"),
+        ("wide_selectall", False, "Deselect all"),
+        ("german", True, "Auswahl aufheben"),
+        ("long_word", True, "Listeneintragsgesamtauswahlaufhebung"),
+    ],
 )
 def test_the_select_all_toggle_moves_below_a_narrow_search_field(
-    page: Page, instance: str, wrapped: bool
+    page: Page, instance: str, wrapped: bool, after_click: str
 ):
     # Beside the toggle, a 180 px frame leaves the field no room for text, so
     # the toggle takes its own line below the field there; a 300 px frame keeps
-    # both on one line. The frame's width alone decides: the wider label that a
-    # click brings, "Deselect all", must not move the toggle to another line,
-    # or the list would shift under the pointer.
+    # both English labels on one line. German labels are longer, so 240 px is
+    # too narrow for them. The toggle always has the size of its larger label:
+    # the other label that a click brings must not move the toggle to another
+    # line or change its height, or the list would shift under the pointer.
     root = _root(page, instance)
     toggle = root.get_by_test_id("stListviewSelectAllToggle")
     # Measure both layouts at one scroll position. Firefox rounds a box's
@@ -163,18 +188,52 @@ def test_the_select_all_toggle_moves_below_a_narrow_search_field(
     toggle.scroll_into_view_if_needed()
     before = _search_layout(root)
     toggle.click()
-    expect(toggle).to_have_text("Deselect all")
+    expect(toggle).to_have_text(after_click)
     after = _search_layout(root)
 
     assert after["part_height"] == before["part_height"], (before, after)
+    assert after["toggle"] == before["toggle"], (before, after)
     for layout in (before, after):
         field, tog = layout["input"], layout["toggle"]
         below = tog["top"] >= field["bottom"]
         assert below == wrapped, layout
         # on one line the input ends where the toggle starts, never under it
         assert below or field["right"] <= tog["left"], layout
-        assert tog["right"] <= layout["frame"], layout
+        assert tog["left"] <= layout["label"]["left"], layout
+        assert layout["label"]["right"] <= tog["right"] <= layout["frame"], layout
+        # On a line of its own the label ends flush with the field above it, so
+        # the shorter label does not stand indented by the room kept for the
+        # longer one.
+        if wrapped:
+            assert abs(layout["label"]["right"] - field["right"]) < 1, layout
         assert layout["text_room"] >= 48, layout  # 3rem
+
+
+def test_a_listview_shows_the_texts_it_is_given(page: Page):
+    root = _root(page, "german")
+    toggle = root.get_by_test_id("stListviewSelectAllToggle")
+    field = root.get_by_test_id("stListviewNewOption")
+    hint = root.get_by_test_id("stListviewNewOptionHint")
+    expect(root.get_by_test_id("stListviewSearch")).to_have_attribute(
+        "placeholder", "Suchen"
+    )
+    expect(toggle).to_have_accessible_name("Alles auswählen")
+    expect(field).to_have_accessible_name("Option hinzufügen")
+    field.fill("abc")
+    field.press("Enter")
+    expect(hint).to_have_text("Nur ganze Zahlen eingeben")
+    toggle.click()
+    expect(echo(page, "german")).to_contain_text("german_echo=[1, 2]")
+    field.fill("42")
+    field.press("Enter")
+    expect(hint).to_have_text("Höchstens 2 auswählbar. Zuerst eine Option abwählen.")
+    # The one finding does not depend on the texts: the toggle writes in the
+    # theme's primary color, and Streamlit's #ff4b4b misses 4.5:1 on white. When
+    # a change of its color fixes that, expect no finding here.
+    page.wait_for_timeout(300)  # the frame's colors transition for 0.15 s
+    findings = [(v["rule"], v["target"]) for v in _violations(page, root)]
+    assert [rule for rule, _ in findings] == ["color-contrast"], findings
+    assert "data-other-label" in findings[0][1], findings  # the toggle's label
 
 
 def test_collapsible_group_toggles(page: Page):

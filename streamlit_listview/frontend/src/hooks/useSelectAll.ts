@@ -27,6 +27,8 @@ export interface UseSelectAllArgs {
 export interface UseSelectAllResult {
   /** `select_all`, or `deselect_all` while the action is to clear the visible scope. */
   label: string;
+  /** The other of the two labels, which a click can bring. */
+  otherLabel: string;
   onClick: () => void;
   disabled: boolean;
 }
@@ -122,6 +124,7 @@ export function useSelectAll({
 
   return {
     label: isFull ? texts.deselect_all : texts.select_all,
+    otherLabel: isFull ? texts.select_all : texts.deselect_all,
     onClick: isFull
       ? () => selection.deselectVisible(targetIds)
       : () => selection.selectAllVisible(targetIds),
