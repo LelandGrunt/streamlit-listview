@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { useLayoutEffect } from "react";
 import { Listview } from "./Listview";
 import { ROW_HEIGHT_PROPERTY } from "./hooks/useRowHeight";
-import type { ListviewData, ListviewItem } from "./types";
-import { makeData } from "./test/makeData";
+import type { ListviewData, ListviewItem, ListviewTexts } from "./types";
+import { ENGLISH_TEXTS, makeData } from "./test/makeData";
 
 describe("Listview", () => {
   it("renders a listbox with all items grouped under static headers", () => {
@@ -1243,9 +1243,11 @@ describe("accept_new_options", () => {
   describe("an add that selects nothing keeps the text and says why", () => {
     // Refused like a value the int options reject: the field keeps the text
     // and the hint below it explains. Cleared without a word, the text was
-    // simply gone. The cap message is st.multiselect's.
+    // simply gone. The cap message is st.multiselect's; Python builds it, so a
+    // cap of 1 takes the sentence that _texts.payload_texts ships for it.
     const CAP_ONE =
       "You can only select up to 1 option. Remove an option first.";
+    const CAP_ONE_TEXTS = { ...ENGLISH_TEXTS, max_selections_hint: CAP_ONE };
 
     function renderAdd(overrides: Partial<ListviewData>) {
       const setStateValue = vi.fn();
@@ -1271,6 +1273,7 @@ describe("accept_new_options", () => {
     it("refuses a new entry at the cap", () => {
       const { setStateValue, input, add } = renderAdd({
         max_selections: 1,
+        texts: CAP_ONE_TEXTS,
         default_ids: ["apple"],
       });
       add("Mango");
@@ -1283,20 +1286,21 @@ describe("accept_new_options", () => {
       expect(setStateValue).not.toHaveBeenCalled();
     });
 
-    it("counts the cap in options, plural above one", () => {
+    it("shows the cap hint as Python ships it", () => {
       const { add } = renderAdd({
         max_selections: 2,
         default_ids: ["apple", "banana"],
       });
       add("Mango");
       expect(screen.getByTestId("stListviewNewOptionHint")).toHaveTextContent(
-        "You can only select up to 2 options. Remove an option first.",
+        ENGLISH_TEXTS.max_selections_hint,
       );
     });
 
     it("refuses an unselected row's label at the cap", () => {
       const { setStateValue, input, add } = renderAdd({
         max_selections: 1,
+        texts: CAP_ONE_TEXTS,
         default_ids: ["apple"],
       });
       add("banana");
@@ -1313,6 +1317,7 @@ describe("accept_new_options", () => {
     it("takes a selected row's label at the cap without a word", () => {
       const { setStateValue, input, add } = renderAdd({
         max_selections: 1,
+        texts: CAP_ONE_TEXTS,
         default_ids: ["apple"],
       });
       add("apple");
@@ -1628,6 +1633,96 @@ describe("accept_new_options", () => {
       await user.keyboard("{Enter}");
       expect(setStateValue).toHaveBeenLastCalledWith("selection", [7]);
     });
+  });
+});
+
+describe("texts", () => {
+  const GERMAN: ListviewTexts = {
+    add_option: "Option hinzufügen",
+    select_all: "Alles auswählen",
+    deselect_all: "Auswahl aufheben",
+    whole_number_hint: "Nur ganze Zahlen eingeben",
+    disabled_option_hint: "Diese Option steht nicht zur Wahl",
+    max_selections_hint: "Höchstens 2 auswählbar. Zuerst eine Option abwählen.",
+  };
+  const germanData = (overrides: Partial<ListviewData> = {}) =>
+    baseData({
+      selection_mode: "multi",
+      select_all: true,
+      accept_new_options: true,
+      texts: GERMAN,
+      ...overrides,
+    });
+
+  it("shows the toggle's two texts", () => {
+    render(<Listview data={germanData()} setStateValue={vi.fn()} />);
+    const toggle = screen.getByTestId("stListviewSelectAllToggle");
+    expect(toggle).toHaveTextContent(GERMAN.select_all);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent(GERMAN.deselect_all);
+  });
+
+  it("names the add field", () => {
+    render(<Listview data={germanData()} setStateValue={vi.fn()} />);
+    expect(screen.getByRole("textbox", { name: GERMAN.add_option })).toBe(
+      screen.getByTestId("stListviewNewOption"),
+    );
+  });
+
+  it.each<[keyof ListviewTexts, string, Partial<ListviewData>]>([
+    ["whole_number_hint", "abc", { new_option_kind: "int" }],
+    [
+      "disabled_option_hint",
+      "Kiwi",
+      { items: [{ id: "kiwi", label: "Kiwi", disabled: true }] },
+    ],
+    [
+      "max_selections_hint",
+      "Mango",
+      { max_selections: 2, default_ids: ["apple", "banana"] },
+    ],
+  ])("shows %s when the field refuses %s", (key, value, overrides) => {
+    render(<Listview data={germanData(overrides)} setStateValue={vi.fn()} />);
+    const input = screen.getByTestId("stListviewNewOption");
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByTestId("stListviewNewOptionHint").textContent).toBe(
+      GERMAN[key],
+    );
+  });
+
+  it("shows Markdown and HTML in a text as typed", () => {
+    const raw = "**Neu** <b>x</b>";
+    const texts = { ...GERMAN, add_option: raw, select_all: raw };
+    render(<Listview data={germanData({ texts })} setStateValue={vi.fn()} />);
+    expect(screen.getByTestId("stListviewNewOption")).toHaveAttribute(
+      "placeholder",
+      raw,
+    );
+    expect(screen.getByTestId("stListviewSelectAllToggle").textContent).toBe(
+      raw,
+    );
+  });
+
+  it("keeps the selection when the texts change", () => {
+    // An app that lets its users switch the language reruns with other texts.
+    // The selection stays, and no write-back runs on_change.
+    const setStateValue = vi.fn();
+    const apple = () => screen.getByText("Apple").closest('[role="option"]');
+    const { rerender } = render(
+      <Listview
+        data={germanData({ texts: ENGLISH_TEXTS })}
+        setStateValue={setStateValue}
+      />,
+    );
+    fireEvent.click(apple()!);
+    rerender(<Listview data={germanData()} setStateValue={setStateValue} />);
+    expect(screen.getByTestId("stListviewSelectAllToggle")).toHaveTextContent(
+      GERMAN.select_all,
+    );
+    expect(apple()).toHaveAttribute("aria-selected", "true");
+    expect(setStateValue).toHaveBeenCalledTimes(1);
+    expect(setStateValue).toHaveBeenCalledWith("selection", ["apple"]);
   });
 });
 

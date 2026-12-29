@@ -158,6 +158,7 @@ export const Listview: FC<ListviewProps> = ({
     allItems,
     renderGroups,
     selection,
+    texts: data.texts,
   });
 
   const onSelect = useCallback(
@@ -298,7 +299,7 @@ export const Listview: FC<ListviewProps> = ({
     allItems,
     ungroupedLabel,
     selection,
-    maxSelections: data.max_selections,
+    texts: data.texts,
     newOptionKind: data.new_option_kind,
     expandBlock,
     scrollToId,
@@ -417,7 +418,11 @@ export const Listview: FC<ListviewProps> = ({
           scrolled out of view with the rows. */}
       {data.accept_new_options && (
         <div className="listview-footer">
-          <NewOptionInput disabled={widgetDisabled} onAdd={onAddNewOption} />
+          <NewOptionInput
+            label={data.texts.add_option}
+            disabled={widgetDisabled}
+            onAdd={onAddNewOption}
+          />
         </div>
       )}
     </div>

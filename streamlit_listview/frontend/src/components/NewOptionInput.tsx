@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import type { FC, KeyboardEvent } from "react";
 
 export interface NewOptionInputProps {
+  /** The text of the empty field; also its accessible name. */
+  label: string;
   disabled: boolean;
   /**
    * Called with the trimmed, non-empty value the user wants to add. Returns
@@ -21,6 +23,7 @@ export interface NewOptionInputProps {
  * row until the text changes.
  */
 export const NewOptionInput: FC<NewOptionInputProps> = ({
+  label,
   disabled,
   onAdd,
 }) => {
@@ -87,12 +90,12 @@ export const NewOptionInput: FC<NewOptionInputProps> = ({
         </svg>
         <input
           type="text"
-          aria-label="Add option"
+          aria-label={label}
           aria-invalid={hint !== null || undefined}
           aria-describedby={hint !== null ? hintId : undefined}
           className="listview-new-option__input"
           data-testid="stListviewNewOption"
-          placeholder="Add option"
+          placeholder={label}
           value={value}
           disabled={disabled}
           onChange={(e) => {

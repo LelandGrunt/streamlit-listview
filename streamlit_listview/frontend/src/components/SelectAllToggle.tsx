@@ -1,7 +1,7 @@
 import type { FC } from "react";
 
 export interface SelectAllToggleProps {
-  /** Visible label text; also the accessible name. Owned by hooks/useSelectAll.ts. */
+  /** Visible label text; also the accessible name. `hooks/useSelectAll.ts` picks it. */
   label: string;
   onClick: () => void;
   disabled: boolean;
@@ -11,8 +11,7 @@ export interface SelectAllToggleProps {
  * A plain text toggle button for bulk select/deselect of the visible set.
  * Not a checkbox (D2). Placement-agnostic: it renders only a button and the
  * container decides where it lives. The label is always a prop, never
- * hardcoded here, so the two literals ("Select all" / "Deselect all") stay
- * owned solely by hooks/useSelectAll.ts.
+ * hardcoded here: Python owns the texts (`_texts.py`).
  */
 export const SelectAllToggle: FC<SelectAllToggleProps> = ({
   label,

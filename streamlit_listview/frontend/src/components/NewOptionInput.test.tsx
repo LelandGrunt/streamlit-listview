@@ -4,15 +4,31 @@ import { NewOptionInput } from "./NewOptionInput";
 
 describe("NewOptionInput", () => {
   it("renders a decorative plus icon in the add-option box", () => {
-    render(<NewOptionInput disabled={false} onAdd={vi.fn()} />);
+    render(
+      <NewOptionInput label="Add option" disabled={false} onAdd={vi.fn()} />,
+    );
     const icon = screen.getByTestId("stListviewNewOptionIcon");
     expect(icon).toBeInTheDocument();
     expect(icon).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("names the field and fills it with the label", () => {
+    render(
+      <NewOptionInput
+        label="Option hinzufügen"
+        disabled={false}
+        onAdd={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole("textbox", { name: "Option hinzufügen" });
+    expect(input).toHaveAttribute("placeholder", "Option hinzufügen");
+  });
+
   it("adds the trimmed value and clears on Enter", () => {
     const onAdd = vi.fn(() => null);
-    render(<NewOptionInput disabled={false} onAdd={onAdd} />);
+    render(
+      <NewOptionInput label="Add option" disabled={false} onAdd={onAdd} />,
+    );
     const input = screen.getByTestId("stListviewNewOption") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "  Mango  " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -22,7 +38,9 @@ describe("NewOptionInput", () => {
 
   it("ignores the Enter that commits an IME candidate, but not a plain Enter", () => {
     const onAdd = vi.fn(() => null);
-    render(<NewOptionInput disabled={false} onAdd={onAdd} />);
+    render(
+      <NewOptionInput label="Add option" disabled={false} onAdd={onAdd} />,
+    );
     const input = screen.getByTestId("stListviewNewOption") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "みかん" } });
     // jsdom cannot run a real IME session, so the composition flag is synthesized
@@ -39,13 +57,17 @@ describe("NewOptionInput", () => {
   });
 
   it("renders no Add button (Enter is the only way to add)", () => {
-    render(<NewOptionInput disabled={false} onAdd={vi.fn()} />);
+    render(
+      <NewOptionInput label="Add option" disabled={false} onAdd={vi.fn()} />,
+    );
     expect(screen.queryByTestId("stListviewNewOptionAdd")).toBeNull();
   });
 
   it("does not add an empty or whitespace-only value", () => {
     const onAdd = vi.fn();
-    render(<NewOptionInput disabled={false} onAdd={onAdd} />);
+    render(
+      <NewOptionInput label="Add option" disabled={false} onAdd={onAdd} />,
+    );
     const input = screen.getByTestId("stListviewNewOption");
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.change(input, { target: { value: "   " } });
@@ -54,12 +76,18 @@ describe("NewOptionInput", () => {
   });
 
   it("is disabled when disabled=true", () => {
-    render(<NewOptionInput disabled onAdd={vi.fn()} />);
+    render(<NewOptionInput label="Add option" disabled onAdd={vi.fn()} />);
     expect(screen.getByTestId("stListviewNewOption")).toBeDisabled();
   });
 
   it("keeps an empty status region in the DOM and marks nothing invalid at rest", () => {
-    render(<NewOptionInput disabled={false} onAdd={vi.fn(() => null)} />);
+    render(
+      <NewOptionInput
+        label="Add option"
+        disabled={false}
+        onAdd={vi.fn(() => null)}
+      />,
+    );
     const hint = screen.getByTestId("stListviewNewOptionHint");
     expect(hint).toHaveAttribute("role", "status");
     expect(hint).toBeEmptyDOMElement();
@@ -70,7 +98,9 @@ describe("NewOptionInput", () => {
 
   it("keeps a refused value and shows the caller's hint, linked to the input", () => {
     const onAdd = vi.fn(() => "Enter a whole number");
-    render(<NewOptionInput disabled={false} onAdd={onAdd} />);
+    render(
+      <NewOptionInput label="Add option" disabled={false} onAdd={onAdd} />,
+    );
     const input = screen.getByTestId("stListviewNewOption") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "abc" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -83,7 +113,13 @@ describe("NewOptionInput", () => {
   });
 
   it("clears the hint and the invalid mark as soon as the text changes", () => {
-    render(<NewOptionInput disabled={false} onAdd={vi.fn(() => "Nope.")} />);
+    render(
+      <NewOptionInput
+        label="Add option"
+        disabled={false}
+        onAdd={vi.fn(() => "Nope.")}
+      />,
+    );
     const input = screen.getByTestId("stListviewNewOption");
     fireEvent.change(input, { target: { value: "abc" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -97,7 +133,13 @@ describe("NewOptionInput", () => {
     // A live region announces a change. Setting the same text again changed
     // nothing in the DOM, so a second Enter on the same refused value stayed
     // silent for a screen-reader user while a sighted user saw the hint.
-    render(<NewOptionInput disabled={false} onAdd={vi.fn(() => "Nope.")} />);
+    render(
+      <NewOptionInput
+        label="Add option"
+        disabled={false}
+        onAdd={vi.fn(() => "Nope.")}
+      />,
+    );
     const input = screen.getByTestId("stListviewNewOption");
     fireEvent.change(input, { target: { value: "abc" } });
     fireEvent.keyDown(input, { key: "Enter" });

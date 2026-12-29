@@ -1,25 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Id, ListviewItem, NewOptionKind } from "../types";
+import type { Id, ListviewItem, ListviewTexts, NewOptionKind } from "../types";
 import { blocksFor } from "../utils/blocks";
 import { idKey, parseNewIntId } from "../utils/ids";
 import { foldForMatch } from "../utils/text";
 import type { ScrollBlock } from "./useScrollToId";
 import type { UseSelectionResult } from "./useSelection";
-
-/**
- * The hint NewOptionInput shows when int options refuse a typed value that is
- * not a whole number (see parseNewIntId).
- */
-const NOT_A_WHOLE_NUMBER = "Enter a whole number";
-
-/** The hint for a typed label that names a disabled row. */
-const DISABLED_OPTION = "That option is disabled";
-
-/** The hint for an add the cap blocks: st.multiselect's own message. */
-function capHint(maxSelections: number): string {
-  const option = maxSelections === 1 ? "option" : "options";
-  return `You can only select up to ${maxSelections} ${option}. Remove an option first.`;
-}
 
 /**
  * Why taking `row` would select nothing, or null when the add can take it. A
@@ -31,16 +16,15 @@ function capHint(maxSelections: number): string {
 function refusalForRow(
   row: ListviewItem,
   selection: UseSelectionResult,
-  maxSelections: number | null,
+  texts: ListviewTexts,
 ): string | null {
   if (selection.isSelected(row.id)) {
     return null;
   }
   if (row.disabled) {
-    return DISABLED_OPTION;
+    return texts.disabled_option_hint;
   }
-  // atCap holds only in multi mode with a cap, so maxSelections is set.
-  return selection.atCap ? capHint(maxSelections as number) : null;
+  return selection.atCap ? texts.max_selections_hint : null;
 }
 
 /**
@@ -100,8 +84,8 @@ export interface UseAddNewOptionArgs {
   /** The header of the block without a group, which `blocksFor` orders by. */
   ungroupedLabel: string;
   selection: UseSelectionResult;
-  /** The `max_selections` cap, which the refusal at the cap names. */
-  maxSelections: number | null;
+  /** The hints a refused value returns; Python has filled in the cap. */
+  texts: ListviewTexts;
   /** The type a new entry comes back as in Python; the add field refuses what "int" cannot hold. */
   newOptionKind: NewOptionKind | null;
   /** Opens the block a row with `group` renders in (`useGroupCollapse`). */
@@ -124,7 +108,7 @@ export function useAddNewOption({
   allItems,
   ungroupedLabel,
   selection,
-  maxSelections,
+  texts,
   newOptionKind,
   expandBlock,
   scrollToId,
@@ -174,7 +158,7 @@ export function useAddNewOption({
         // user can actually see): select that option rather than spawn a
         // duplicate row, and show the user where that row is — also when the
         // row cannot be selected, next to the hint that says why.
-        const refusal = refusalForRow(existing, selection, maxSelections);
+        const refusal = refusalForRow(existing, selection, texts);
         if (refusal === null) {
           selection.add(existing.id);
         }
@@ -188,14 +172,14 @@ export function useAddNewOption({
       // when nothing more could be added.
       const newId = newOptionKind === "int" ? parseNewIntId(value) : value;
       if (newId === undefined) {
-        return NOT_A_WHOLE_NUMBER;
+        return texts.whole_number_hint;
       }
       // In multi mode at the cap the add would be rejected by useSelection, so do
       // NOT persist a phantom row that was never actually selected (and that the
       // user then cannot easily remove); refuse it, which keeps the text. Single
       // mode always replaces, so atCap is never set there.
       if (selection.atCap) {
-        return capHint(maxSelections as number);
+        return texts.max_selections_hint;
       }
       // Remember it so it persists as a row after deselection, then select it.
       rememberAdded(newId);
@@ -209,7 +193,7 @@ export function useAddNewOption({
       allItems,
       ungroupedLabel,
       selection,
-      maxSelections,
+      texts,
       newOptionKind,
       rememberAdded,
       revealRow,

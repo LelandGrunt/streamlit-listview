@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Id, ListviewItem } from "../types";
+import type { Id, ListviewItem, ListviewTexts } from "../types";
 import type { RenderGroup } from "../utils/blocks";
 import { disabledIdSet } from "../utils/ids";
 import type { UseSelectionResult } from "./useSelection";
@@ -19,11 +19,13 @@ export interface UseSelectAllArgs {
   /** The rendered (filtered) blocks, in render order (`useRenderBlocks`). */
   renderGroups: RenderGroup[];
   selection: UseSelectionResult;
+  /** The toggle's two labels (`select_all`, `deselect_all`). */
+  texts: ListviewTexts;
 }
 
 /** What the select-all toggle shows and does: the props of `SelectAllToggle`. */
 export interface UseSelectAllResult {
-  /** "Select all", or "Deselect all" while the action is to clear the visible scope. */
+  /** `select_all`, or `deselect_all` while the action is to clear the visible scope. */
   label: string;
   onClick: () => void;
   disabled: boolean;
@@ -31,8 +33,8 @@ export interface UseSelectAllResult {
 
 /**
  * The select-all toggle's scope and state: which rows it acts on, whether it
- * reads "Select all" or "Deselect all", and whether it can act at all. The two
- * label literals live here and nowhere else.
+ * reads "Select all" or "Deselect all", and whether it can act at all. Python
+ * owns the two labels (`_texts.py`) and ships them in `data.texts`.
  */
 export function useSelectAll({
   selectAll,
@@ -40,6 +42,7 @@ export function useSelectAll({
   allItems,
   renderGroups,
   selection,
+  texts,
 }: UseSelectAllArgs): UseSelectAllResult {
   // Bulk-action scope (D3): the post-filter visible set MINUS disabled rows,
   // in render order. Sourced from renderGroups (NOT navNodes), so rows in
@@ -118,7 +121,7 @@ export function useSelectAll({
   const canToggle = isFull || !atCap;
 
   return {
-    label: isFull ? "Deselect all" : "Select all",
+    label: isFull ? texts.deselect_all : texts.select_all,
     onClick: isFull
       ? () => selection.deselectVisible(targetIds)
       : () => selection.selectAllVisible(targetIds),
