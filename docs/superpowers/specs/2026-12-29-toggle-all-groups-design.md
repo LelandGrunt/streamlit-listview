@@ -77,7 +77,7 @@ In all three cases the browser counts the second click as part of a double-click
 ### Where the change goes
 
 - `useCollapse` gets one function that sets the state of all groups.
-- `Listview.tsx` and `ListviewBody.tsx` handle the second click, `useKeyboardNav.ts` the two keys, and `listview.css` the text selection.
+- A new hook, `useHeaderClicks`, handles the second click and keeps it from marking text. `useKeyboardNav.ts` handles the two keys. The stylesheet stays as it is.
 - The README (*Collapsible groups* and *Keyboard*), the docstring of `collapsible_groups`, its help text in the demo, and `CHANGELOG.md` describe the feature.
 
 ### Tests
