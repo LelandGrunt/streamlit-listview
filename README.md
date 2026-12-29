@@ -446,7 +446,7 @@ Tab into the list, then:
 | →             | With `collapsible_groups=True`: opens a closed group; on an open group, moves to the group's first row.          |
 | ←             | With `collapsible_groups=True`: closes an open group; on a row, moves to the row's group header.                 |
 | Shift + →     | With `collapsible_groups=True`: opens all groups.                                                                |
-| Shift + ←     | With `collapsible_groups=True`: closes all groups; from a row, moves to the row's group header.                  |
+| Shift + ←     | With `collapsible_groups=True`: closes all groups; from a row, moves to its group header, except in a search.    |
 
 Esc works the same in the search field. A disabled row stays selected when Esc clears the selection.
 

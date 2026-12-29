@@ -988,6 +988,23 @@ describe("collapsible groups make a tree", () => {
     expect(active()).toBe("listview-opt-carrot");
   });
 
+  it("Shift and an arrow key do nothing in a disabled list", () => {
+    render(
+      <Listview
+        data={makeData({
+          collapsible_groups: true,
+          collapsed_groups: ["Veg"],
+          disabled: true,
+        })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    for (const key of ["ArrowLeft", "ArrowRight"]) {
+      fireEvent.keyDown(tree(), { key, shiftKey: true });
+      expect(rowTexts()).toEqual(["Apple", "Banana"]);
+    }
+  });
+
   it("Shift and an arrow key do nothing in a list without groups", () => {
     render(
       <Listview

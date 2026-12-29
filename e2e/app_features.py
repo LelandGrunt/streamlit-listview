@@ -286,3 +286,16 @@ toggled = listview(
     key="toggle_all",
 )
 st.text(f"toggle_all_echo={toggled!r}")
+
+st.subheader("Toggle all groups, disabled")
+listview(
+    "Toggle all groups, disabled",
+    [
+        {"id": "apple", "label": "Apple", "group": "Fruit"},
+        {"id": "carrot", "label": "Carrot", "group": "Veg"},
+    ],
+    collapsible_groups=True,
+    collapsed_groups=["Veg"],
+    disabled=True,
+    key="toggle_all_disabled",
+)

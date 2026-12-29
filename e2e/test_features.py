@@ -35,6 +35,7 @@ _INSTANCE_NAME = {
     "long_tree": "Long texts in a tree",
     "long_empty": "Long and empty",
     "toggle_all": "Toggle all groups",
+    "toggle_all_disabled": "Toggle all groups, disabled",
 }
 
 
@@ -533,6 +534,36 @@ def test_shift_and_an_arrow_key_toggle_all_groups(page: Page, node: str):
     assert frame is not None and box is not None
     assert box["y"] >= frame["y"] - 1
     assert box["y"] + box["height"] <= frame["y"] + frame["height"] + 1
+
+
+def test_a_disabled_list_keeps_its_groups(page: Page):
+    # The stylesheet stops the clicks, so only a browser can tell.
+    root = _root(page, "toggle_all_disabled")
+    tree = root.get_by_role("tree")
+    groups = root.locator('[aria-level="1"]')
+
+    def expanded() -> list[str | None]:
+        page.evaluate(_SETTLE_JS)
+        return [group.get_attribute("aria-expanded") for group in groups.all()]
+
+    root.scroll_into_view_if_needed()
+    assert expanded() == ["true", "false"]
+    for name in ("Fruit", "Veg"):
+        box = _header(root, name).bounding_box()
+        assert box is not None
+        page.mouse.move(box["x"] + 60, box["y"] + box["height"] / 2)
+        # Checked after each click: two clicks that each toggle the group would
+        # leave it as it was.
+        for count in (1, 2):
+            page.mouse.down(click_count=count)
+            page.mouse.up(click_count=count)
+            assert expanded() == ["true", "false"]
+    # Out of the Tab order, but a script can still focus the list.
+    tree.focus()
+    expect(tree).to_be_focused()
+    for key in ("Shift+ArrowLeft", "Shift+ArrowRight"):
+        page.keyboard.press(key)
+        assert expanded() == ["true", "false"]
 
 
 def test_search_overrides_collapse(page: Page):
