@@ -6,7 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from e2e.conftest import echo, stext
-from e2e.test_accessibility import _assert_accessible
+from e2e.test_accessibility import _violations
 
 # The harness e2e/conftest.py serves for this module.
 APP_FILE = Path(__file__).with_name("app_features.py")
@@ -316,7 +316,12 @@ def test_a_listview_shows_the_texts_it_is_given(page: Page):
     # Away from the toggle: its hover tint lowers the contrast of the label.
     page.mouse.move(0, 0)
     page.wait_for_timeout(300)  # the frame's colors transition for 0.15 s
-    _assert_accessible(page, root)
+    # axe-core rates only what the viewport shows. The one finding is the grey of
+    # the hint, which is st.caption's: 3.88:1 on white, in every language.
+    hint.scroll_into_view_if_needed()
+    findings = [(v["rule"], v["target"]) for v in _violations(page, root)]
+    assert [rule for rule, _ in findings] == ["color-contrast"], findings
+    assert findings[0][1].endswith(f"#{hint.get_attribute('id')} > span"), findings
 
 
 def test_collapsible_group_toggles(page: Page):
