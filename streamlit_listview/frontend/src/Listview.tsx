@@ -24,6 +24,8 @@ import { useRenderBlocks } from "./hooks/useRenderBlocks";
 import { useSelectAll } from "./hooks/useSelectAll";
 import { useScrollToGroup, useScrollToId } from "./hooks/useScrollToId";
 import { useLatestRequest } from "./hooks/useLatestRequest";
+import { reuseIcons } from "./utils/icons";
+import type { RowIcons } from "./utils/icons";
 import { reuseUnchangedItems } from "./utils/items";
 
 // Shared for its identity: a new empty set per change would count as one.
@@ -43,15 +45,17 @@ export interface ListviewProps {
   inSidebar?: boolean;
 }
 
-/** The root's class names: the base class plus the disabled and no-grid modifiers (listview.css). */
+/** The root's class names: the base class plus the disabled, no-grid and icons modifiers (listview.css). */
 function rootClassNameFor(
   widgetDisabled: boolean,
   showGridLines: boolean,
+  hasIcons: boolean,
 ): string {
   return (
     "listview" +
     (widgetDisabled ? " listview--disabled" : "") +
-    (showGridLines ? "" : " listview--no-grid")
+    (showGridLines ? "" : " listview--no-grid") +
+    (hasIcons ? " listview--icons" : "")
   );
 }
 
@@ -91,6 +95,10 @@ export const Listview: FC<ListviewProps> = ({
   /* eslint-disable react/refs -- a deliberate render-body ref, see above */
   const items = reuseUnchangedItems(prevItemsRef.current, data.items);
   prevItemsRef.current = items;
+  // The same for the icons, which arrive as new objects too.
+  const prevIconsRef = useRef<RowIcons>({});
+  const icons = reuseIcons(prevIconsRef.current, data.icons);
+  prevIconsRef.current = icons;
   /* eslint-enable react/refs */
 
   // What a fresh mount seeds the selection from: the persisted Python-side
@@ -405,7 +413,13 @@ export const Listview: FC<ListviewProps> = ({
 
   return (
     <div
-      className={rootClassNameFor(widgetDisabled, data.show_grid_lines)}
+      className={rootClassNameFor(
+        widgetDisabled,
+        data.show_grid_lines,
+        // Any option's icon keeps the space for one on every row, so the labels
+        // line up; a search that hides that option moves no label.
+        Object.keys(icons).length > 0,
+      )}
       data-testid="stListview"
       data-color-scheme={colorScheme}
       data-in-sidebar={inSidebar ? "true" : undefined}
@@ -463,6 +477,7 @@ export const Listview: FC<ListviewProps> = ({
           focusedId={nav.focusedId}
           focusedGroup={nav.focusedGroup}
           onItemClick={onItemClick}
+          icons={icons}
           removableRows={removableRows}
           removal={removal}
           onHeaderClick={onHeaderClick}

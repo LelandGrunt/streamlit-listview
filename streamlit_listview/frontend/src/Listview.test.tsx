@@ -4736,3 +4736,55 @@ describe("removing an added entry", () => {
     });
   });
 });
+
+describe("row icons", () => {
+  const table = { kind: "material", value: "table" } as const;
+
+  function setup(overrides: Partial<ListviewData> = {}) {
+    render(
+      <Listview
+        data={makeData({
+          items: [
+            { id: "orders", label: "Orders", icon: "t" },
+            { id: "notes", label: "Notes" },
+          ],
+          icons: { t: table },
+          ...overrides,
+        })}
+        setStateValue={vi.fn()}
+      />,
+    );
+    return screen.getByTestId("stListview");
+  }
+
+  it("draws the icon that the option names", () => {
+    setup();
+    expect(screen.getByTestId("stListviewOptionIcon-orders")).toHaveTextContent(
+      "table",
+    );
+    expect(screen.queryByTestId("stListviewOptionIcon-notes")).toBeNull();
+  });
+
+  it("keeps the space for an icon once any option has one", async () => {
+    const root = setup({ enable_search: true });
+    expect(root).toHaveClass("listview--icons");
+    await userEvent
+      .setup()
+      .type(screen.getByTestId("stListviewSearch"), "notes");
+    expect(screen.queryByText("Orders")).toBeNull();
+    expect(root).toHaveClass("listview--icons");
+  });
+
+  it("keeps no space in a list without icons", () => {
+    const root = setup({ items: [{ id: "a", label: "Apple" }], icons: {} });
+    expect(root).not.toHaveClass("listview--icons");
+  });
+
+  it("shows no icon on an added entry", async () => {
+    setup({ accept_new_options: true });
+    const user = userEvent.setup();
+    await user.type(screen.getByTestId("stListviewNewOption"), "Mango{Enter}");
+    expect(screen.getByTestId("stListviewOption-Mango")).toBeInTheDocument();
+    expect(screen.queryByTestId("stListviewOptionIcon-Mango")).toBeNull();
+  });
+});

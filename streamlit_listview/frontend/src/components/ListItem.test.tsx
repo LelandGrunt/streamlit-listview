@@ -2,8 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ListItem } from "./ListItem";
-import type { RowRemoval } from "./ListItem";
+import type { ListItemProps, RowRemoval } from "./ListItem";
 import type { ListviewItem } from "../types";
+import type { RowIcon } from "../utils/icons";
 
 const base: ListviewItem = { id: "a", label: "Apple" };
 
@@ -221,5 +222,92 @@ describe("ListItem removal", () => {
     setup();
     expect(screen.queryByTestId("stListviewRemoveOption-Mango")).toBeNull();
     expect(screen.getByRole("option")).not.toHaveAttribute("aria-describedby");
+  });
+});
+
+describe("the icon of a row", () => {
+  const material: RowIcon = {
+    kind: "material",
+    content: "table",
+    style: undefined,
+  };
+  const emoji: RowIcon = { kind: "text", content: "👓", style: undefined };
+  const image: RowIcon = {
+    kind: "image",
+    content: "",
+    style: { backgroundImage: 'url("https://example.com/a.svg")' },
+  };
+
+  function renderItem(props: Partial<ListItemProps> = {}) {
+    const onSelect = vi.fn();
+    render(
+      <ListItem
+        item={{ id: "a", label: "Orders" }}
+        domId="listview-opt-a"
+        posInSet={1}
+        setSize={1}
+        selected={false}
+        disabled={false}
+        focused={false}
+        muted={false}
+        onSelect={onSelect}
+        {...props}
+      />,
+    );
+    return { onSelect, icon: screen.queryByTestId("stListviewOptionIcon-a") };
+  }
+
+  it("stands in front of the label", () => {
+    const { icon } = renderItem({ icon: material });
+    expect(icon).toHaveClass(
+      "listview-item__icon",
+      "listview-item__icon--material",
+    );
+    expect(icon).toHaveTextContent("table");
+    expect(icon!.nextElementSibling).toHaveClass("listview-item__label");
+  });
+
+  it("draws an image as a background", () => {
+    const { icon } = renderItem({ icon: image });
+    expect(icon).toHaveClass("listview-item__icon--image");
+    expect(icon).toBeEmptyDOMElement();
+    expect(icon!.style.backgroundImage).toBe(
+      'url("https://example.com/a.svg")',
+    );
+  });
+
+  it("shows its text as a tooltip and speaks it before the label", () => {
+    const { icon } = renderItem({
+      icon: material,
+      item: { id: "a", label: "Orders", icon_text: "Table" },
+    });
+    expect(icon).toHaveAttribute("title", "Table");
+    // No stylesheet runs here, so nothing sets the two words apart;
+    // e2e/test_icons.py checks the exact name in each browser.
+    expect(
+      screen.getByRole("option", { name: /^Table ?Orders$/ }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([material, emoji])(
+    "keeps a $kind icon without a text from screen readers",
+    (withoutText) => {
+      const { icon } = renderItem({ icon: withoutText });
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+      expect(icon).not.toHaveAttribute("title");
+      expect(
+        screen.getByRole("option", { name: "Orders" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("selects its row once on a click", async () => {
+    const { icon, onSelect } = renderItem({ icon: material });
+    await userEvent.setup().click(icon!);
+    expect(onSelect.mock.calls).toEqual([["a"]]);
+  });
+
+  it("is absent on a row without one", () => {
+    expect(renderItem().icon).toBeNull();
   });
 });

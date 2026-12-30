@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Listview } from "./Listview";
+import type { ItemIconProps } from "./components/ItemIcon";
 import { makeData } from "./test/makeData";
+import type { ListviewData } from "./types";
 
 // Wrap foldForMatch with a counting pass-through (behaviour untouched). The
 // per-label fold pass in useFilter is keyed on the identity of `allItems`, which
@@ -10,7 +12,10 @@ import { makeData } from "./test/makeData";
 // labels re-folded?" is the observable form of "did an element-wise identical
 // rebuild return the SAME array?". Its own file, so the mock cannot leak into
 // the main Listview suite.
-const { foldCalls } = vi.hoisted(() => ({ foldCalls: vi.fn() }));
+const { foldCalls, iconRenders } = vi.hoisted(() => ({
+  foldCalls: vi.fn(),
+  iconRenders: vi.fn(),
+}));
 vi.mock("./utils/text", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./utils/text")>();
   return {
@@ -18,6 +23,19 @@ vi.mock("./utils/text", async (importOriginal) => {
     foldForMatch: (value: string) => {
       foldCalls(value);
       return actual.foldForMatch(value);
+    },
+  };
+});
+
+// The same for ItemIcon: a row that bails out renders no icon, so the texts of
+// the icons that rendered name the rows that rendered.
+vi.mock("./components/ItemIcon", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./components/ItemIcon")>();
+  return {
+    ...actual,
+    ItemIcon: (props: ItemIconProps) => {
+      iconRenders(props.text);
+      return actual.ItemIcon(props);
     },
   };
 });
@@ -125,5 +143,53 @@ describe("newOptionItems referential identity", () => {
     expect(
       foldCalls.mock.calls.filter(([value]) => value === "Apple"),
     ).toHaveLength(2);
+  });
+});
+
+describe("rows and their icons across reruns", () => {
+  type Row = [id: string, icon: string];
+  const START: Row[] = [
+    ["A", "table"],
+    ["B", "eye"],
+    ["C", "table"],
+  ];
+
+  // Freshly parsed JSON on every call, as a rerun delivers it. The icon's name
+  // is its key, and `keys` gives their order.
+  const data = (rows: Row[], keys: string[]): ListviewData =>
+    makeData({
+      items: rows.map(([id, icon]) => ({ id, label: id, icon, icon_text: id })),
+      icons: Object.fromEntries(
+        keys.map((name) => [name, { kind: "material", value: name }]),
+      ),
+      accept_new_options: false,
+    });
+
+  function rendersOnRerun(rows: Row[], keys: string[]): string[] {
+    const { rerender } = render(
+      <Listview data={data(START, ["table", "eye"])} setStateValue={vi.fn()} />,
+    );
+    expect(iconRenders.mock.calls.flat()).toEqual(["A", "B", "C"]);
+    iconRenders.mockClear();
+    rerender(<Listview data={data(rows, keys)} setStateValue={vi.fn()} />);
+    const rendered = iconRenders.mock.calls.flat();
+    iconRenders.mockClear();
+    return rendered;
+  }
+
+  it("renders no row when the same icons come in another order", () => {
+    expect(rendersOnRerun(START, ["eye", "table"])).toEqual([]);
+  });
+
+  it("renders only the row whose icon changed", () => {
+    const rows: Row[] = [
+      ["A", "table"],
+      ["B", "check"],
+      ["C", "table"],
+    ];
+    expect(rendersOnRerun(rows, ["table", "check"])).toEqual(["B"]);
+    expect(screen.getByTestId("stListviewOptionIcon-B")).toHaveTextContent(
+      "check",
+    );
   });
 });

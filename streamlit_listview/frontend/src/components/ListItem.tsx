@@ -1,7 +1,9 @@
 import { memo } from "react";
 import type { MouseEvent } from "react";
 import type { Id, ListviewItem } from "../types";
+import type { RowIcon } from "../utils/icons";
 import { idKey } from "../utils/ids";
+import { ItemIcon } from "./ItemIcon";
 
 /** What a removable row needs; one object for all rows, with a stable identity. */
 export interface RowRemoval {
@@ -37,6 +39,8 @@ export interface ListItemProps {
   /** Multi mode at max_selections and not selected: visually muted. */
   muted: boolean;
   onSelect: (id: Id) => void;
+  /** The icon in front of the label; a stable identity while it is the same. */
+  icon?: RowIcon | undefined;
   /** Set on a row that the user can remove: it then shows a ×. */
   removal?: RowRemoval | undefined;
 }
@@ -66,6 +70,7 @@ export const ListItem = memo(function ListItem({
   focused,
   muted,
   onSelect,
+  icon,
   removal,
 }: ListItemProps) {
   const handleClick = (_event: MouseEvent<HTMLDivElement>): void => {
@@ -95,6 +100,13 @@ export const ListItem = memo(function ListItem({
       aria-describedby={removal?.textId}
       onClick={handleClick}
     >
+      {icon && (
+        <ItemIcon
+          icon={icon}
+          text={item.icon_text}
+          testId={`stListviewOptionIcon-${idKey(item.id)}`}
+        />
+      )}
       <span className="listview-item__label">{item.label}</span>
       {removal && (
         <span

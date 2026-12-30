@@ -2,6 +2,7 @@ import type { CSSProperties, FC, HTMLAttributes } from "react";
 import type { Id, ListviewItem } from "../types";
 import type { BlockPlace, RenderBlock } from "../hooks/useRenderBlocks";
 import type { GroupKey } from "../hooks/useCollapse";
+import type { RowIcons } from "../utils/icons";
 import { groupDomId, idKey, optionDomId } from "../utils/ids";
 import { GroupHeader } from "./GroupHeader";
 import { ListItem } from "./ListItem";
@@ -32,6 +33,8 @@ export interface GroupBlockProps {
   focusedGroup: GroupKey | undefined;
   /** The row click handler; a stable identity, so the memoized rows bail out. */
   onItemClick: (id: Id) => void;
+  /** The icons by the key an item names (`reuseIcons` keeps their identity). */
+  icons: RowIcons;
   /** The rows that show a ×, by item object, as `rowPosition` keys them. */
   removableRows: ReadonlySet<ListviewItem>;
   /** What those rows need; a stable identity, so the memoized rows bail out. */
@@ -100,6 +103,7 @@ export const GroupBlock: FC<GroupBlockProps> = ({
   focusedId,
   focusedGroup,
   onItemClick,
+  icons,
   removableRows,
   removal,
   onHeaderClick,
@@ -168,6 +172,7 @@ export const GroupBlock: FC<GroupBlockProps> = ({
                 focused={focusedId === item.id}
                 muted={isMuted(item.id)}
                 onSelect={onItemClick}
+                icon={item.icon === undefined ? undefined : icons[item.icon]}
                 removal={removableRows.has(item) ? removal : undefined}
               />
             ))}

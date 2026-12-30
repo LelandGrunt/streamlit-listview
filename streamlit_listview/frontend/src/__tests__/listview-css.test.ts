@@ -1070,3 +1070,40 @@ describe("listview.css render chunks", () => {
     expect(forget).toMatch(/content-visibility:\s*hidden\s*;/);
   });
 });
+
+describe("row icons", () => {
+  const icon = css.match(/\n\.listview-item__icon\s*\{[^}]*\}/)?.[0] ?? "";
+
+  it("lays the icon outside the flow, so it adds no height to its row", () => {
+    expect(icon).toMatch(/position:\s*absolute/);
+    expect(icon).toMatch(/top:\s*0/);
+    expect(icon).toMatch(/bottom:\s*0/);
+    expect(icon).toMatch(/margin-block:\s*auto/);
+    expect(icon).toMatch(/width:\s*1\.25em/);
+    expect(icon).toMatch(/height:\s*1\.25em/);
+    expect(icon).toMatch(/overflow:\s*hidden/);
+  });
+
+  it("centers an emoji that is wider than the box", () => {
+    // Segoe UI Emoji draws one 1.37em wide. Centered text starts at the left
+    // edge and loses its right side; a centered flex item loses only the blank
+    // edge on both sides.
+    const text =
+      css.match(/\.listview-item__icon--text\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(text).toMatch(/display:\s*flex/);
+    expect(text).toMatch(/justify-content:\s*center/);
+  });
+
+  it("fits an image into the box and keeps its proportions", () => {
+    expect(icon).toMatch(/background:\s*center\s*\/\s*contain\s+no-repeat/);
+  });
+
+  it("keeps the space for an icon free on every row, so the labels line up", () => {
+    const row =
+      css.match(/\.listview--icons\s+\.listview-item\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(row).toMatch(
+      /padding-left:\s*calc\(0\.75rem \+ 1\.25em \+ 0\.5rem\)/,
+    );
+    expect(icon).toMatch(/left:\s*0\.75rem/);
+  });
+});
