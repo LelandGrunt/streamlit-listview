@@ -104,7 +104,7 @@ def test_each_app_shows_the_logo_of_its_framework():
     items, originals = normalize_options(data.APPS, None)
     icons = add_icons(items, originals.values(), data.icon_framework)
     assert [i["icon_text"] for i in items] == [a["framework"] for a in data.APPS]
-    assert len(icons) == 6
+    assert len(icons) == 7
     # A commit, not a branch: a file that moves there cannot break the demo.
     pinned = r"https://raw\.githubusercontent\.com/[\w-]+/[\w-]+/[0-9a-f]{40}/.+"
     assert all(re.fullmatch(pinned, icon["value"]) for icon in icons.values())
@@ -130,6 +130,17 @@ def test_icon_presets_take_any_option():
 def test_a_source_names_an_icon_preset_that_exists():
     presets = {s.icon_preset for s in dataset.DATA_SOURCES.values()} - {None}
     assert presets == {"Framework logo"} <= set(data.ICON_PRESETS)
+
+
+def test_each_source_has_a_label_and_a_help_text_of_its_own():
+    texts = {name: (s.label, s.help) for name, s in dataset.DATA_SOURCES.items()}
+    assert texts == {
+        "Built-in cities": ("Cities", "Pick from the list of cities."),
+        "Python apps": ("Python apps", "Pick from the list of Python apps."),
+        "Custom": ("Options", "Pick from the list of options."),
+        "Empty": ("Options", "Pick from the list of options."),
+        "Large": ("Items", "Pick from the list of items."),
+    }
 
 
 def test_every_format_preset_handles_a_dict_option():

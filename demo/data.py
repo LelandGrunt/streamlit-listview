@@ -45,12 +45,14 @@ CITIES = [
 # Web apps and the Python framework behind each one. The "Python apps" source
 # shows them with the logo of that framework.
 APPS = [
+    {"id": "listview_demo", "label": "Listview demo", "framework": "Streamlit"},
     {"id": "sales_dashboard", "label": "Sales dashboard", "framework": "Dash"},
     {"id": "image_classifier", "label": "Image classifier", "framework": "Gradio"},
     {"id": "invoice_service", "label": "Invoice service", "framework": "Flask"},
     {"id": "trial_explorer", "label": "Clinical trial explorer", "framework": "Shiny"},
     {"id": "team_wiki", "label": "Team wiki", "framework": "FastHTML"},
     {"id": "robot_control", "label": "Robot control", "framework": "NiceGUI"},
+    {"id": "budget_planner", "label": "Budget planner", "framework": "Streamlit"},
     {"id": "energy_monitor", "label": "Energy monitor", "framework": "Dash"},
     {"id": "speech_to_text", "label": "Speech to text", "framework": "Gradio"},
     {"id": "webhook_receiver", "label": "Webhook receiver", "framework": "Flask"},
@@ -182,6 +184,8 @@ def icon_framework(option):
         "/nicegui/static/favicon.ico",
         "Shiny": "rstudio/hex-stickers/69528093ef59f541e5a4798dbcb00e60267e8870"
         "/SVG/shiny.svg",
+        "Streamlit": "streamlit/streamlit/fe53c389674725a9ed491f5d9cc6354e9b6c1e1e"
+        "/frontend/lib/src/assets/img/streamlit-logo/streamlit-mark-color.svg",
     }
     framework = option.get("framework") if isinstance(option, dict) else None
     if not isinstance(framework, str) or framework not in logos:

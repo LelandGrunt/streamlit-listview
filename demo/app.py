@@ -82,11 +82,11 @@ DEFAULT_CONFIG = {
     "data_source": "Built-in cities",
     "options_text": "",
     "large_size": 1000,
-    "label": "Cities",
+    "label": dataset.DATA_SOURCES["Built-in cities"].label,
     "selection_mode": "single",
     "default": None,
     "placeholder": "",
-    "help": "Pick from the list of cities.",
+    "help": dataset.DATA_SOURCES["Built-in cities"].help,
     "label_visibility": "visible",
     "width": "stretch",
     "height": 300,
@@ -425,19 +425,24 @@ def _insert_custom_example(text):
 
 
 def _select_source(name):
-    """Switch Data to the source ``name``, and the icons with it.
+    """Switch Data to the source ``name``, and its texts and icons with it.
 
-    A source can bring its own icon preset, which leaves with it. A preset that
-    the user chose stays. Dropping the picker's key makes it show the new value
-    when it next renders.
+    A source brings its own label and help text, and can bring an icon preset;
+    they leave with it. What the user typed or chose stays. Dropping a widget's
+    key makes it show the new value when it next renders.
     """
     cfg = st.session_state["demo_config"]
-    own = dataset.DATA_SOURCES[cfg["data_source"]].icon_preset
+    old = dataset.DATA_SOURCES[cfg["data_source"]]
+    new = dataset.DATA_SOURCES[name]
     cfg["data_source"] = name
-    new = dataset.DATA_SOURCES[name].icon_preset
-    if new is not None or cfg["icon_preset"] == own:
-        cfg["icon_preset"] = new
+    if new.icon_preset is not None or cfg["icon_preset"] == old.icon_preset:
+        cfg["icon_preset"] = new.icon_preset
     st.session_state.pop("cfg_icon_preset", None)
+    for field in ("label", "help"):
+        # The widget knows a text that was typed right before the click; cfg
+        # gets it only when the widget renders.
+        text = st.session_state.pop(f"cfg_{field}", cfg[field])
+        cfg[field] = getattr(new, field) if text == getattr(old, field) else text
 
 
 def _load_label_free_example():
@@ -571,9 +576,11 @@ def render_data(cfg):
 
 
 def render_basic(cfg, ids, groups):
+    # Seeded through the key, not value=: only a key written in the same run
+    # reaches a field that is already on screen (see _select_source).
+    st.session_state.setdefault("cfg_label", cfg["label"])
     cfg["label"] = st.text_input(
         "Label",
-        cfg["label"],
         help="Text shown above the list. Renders inline Markdown — **bold**, *italics*, `code`, links, colored text (`:red[…]`), and Material icons (`:material/star:`).",
         key="cfg_label",
     )
@@ -640,9 +647,9 @@ def render_basic(cfg, ids, groups):
         help="Text shown when there are no options to display. Empty uses the built-in default.",
         key="cfg_placeholder",
     )
+    st.session_state.setdefault("cfg_help", cfg["help"])
     cfg["help"] = st.text_input(
         "Help",
-        cfg["help"],
         help="Tooltip shown next to the label (full Markdown). Only appears when label visibility is 'visible'.",
         key="cfg_help",
     )

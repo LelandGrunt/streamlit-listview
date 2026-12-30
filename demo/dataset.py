@@ -41,6 +41,8 @@ class DataSource:
     trait exists because a consumer used to compare source *names* there; the
     traits are what those branches actually meant:
 
+    - ``label`` and ``help``: the listview's texts, which come and go with the
+      source.
     - ``builtin``: the built-in city dataset — resolve_dataset's 4th element,
       which drives codegen's options-block abbreviation.
     - ``options_editor``: render_data shows the paste-your-own text area and
@@ -54,6 +56,8 @@ class DataSource:
     """
 
     resolve: Callable[[dict[str, Any]], tuple[Any, ...]]
+    label: str = "Options"
+    help: str = "Pick from the list of options."
     builtin: bool = False
     options_editor: bool = False
     sized: bool = False
@@ -71,10 +75,14 @@ class DataSource:
 DATA_SOURCES = {
     "Built-in cities": DataSource(
         resolve=lambda cfg: _derived(data.CITIES),
+        label="Cities",
+        help="Pick from the list of cities.",
         builtin=True,
     ),
     "Python apps": DataSource(
         resolve=lambda cfg: _derived(data.APPS),
+        label="Python apps",
+        help="Pick from the list of Python apps.",
         icon_preset="Framework logo",
     ),
     "Custom": DataSource(
@@ -89,6 +97,8 @@ DATA_SOURCES = {
         # Options and derivations come from one memo, so a rerun that only moved
         # an unrelated control doesn't rebuild them.
         resolve=lambda cfg: _large_dataset(cfg["large_size"]),
+        label="Items",
+        help="Pick from the list of items.",
         sized=True,
         timed=True,
         snippet_comprehension=True,

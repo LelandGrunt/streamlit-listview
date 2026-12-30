@@ -12,7 +12,8 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 - **Users can remove an entry they added.** With `accept_new_options=True`, each added entry shows a ×. A click on it removes the entry, and so does Delete or Backspace while its row has the focus. Before, a mistyped entry stayed in the list until the listview started again. `on_change` runs only when the entry was selected. The × also shows on an entry that only `default` names, and on a selected option that you removed from `options`. The text `remove_option` translates the tooltip of the ×. Your app needs no change. See [Return value](README.md#return-value).
 - **`icon_func` puts an icon in front of each label:** a Material icon, an emoji, or an image such as an SVG logo. The function receives an option and returns `":material/table:"`, `"👓"`, `Path("logo.svg")` or the address of an image. As a tuple, `(icon, text)`, it adds a text that shows as a tooltip and that a screen reader speaks. The labels line up, also when only some options have an icon. In tests, `Option` of `streamlit_listview.testing` has the new fields `icon` and `icon_text`. Without `icon_func`, the listview looks as before. See [Row icons](README.md#row-icons).
 - The demo switches the listview's texts between English, German and French, in the **Behavior** section.
-- The demo offers two presets for `icon_func` in the **Formatting** section. Its new data source **Python apps** shows the logos of Dash, FastHTML, Flask, Gradio, NiceGUI and Shiny.
+- The demo offers two presets for `icon_func` in the **Formatting** section. Its new data source **Python apps** shows the logos of Dash, FastHTML, Flask, Gradio, NiceGUI, Shiny and Streamlit.
+- The label and the help text of the demo's listview follow the data source. Before, they named cities over every list.
 
 ### Changed
 

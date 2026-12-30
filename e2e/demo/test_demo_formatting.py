@@ -143,7 +143,7 @@ def test_python_apps_show_the_logos(page: Page):
 
     page.get_by_role("radio", name="Python apps", exact=True).click()
     expect(listview.get_by_role("option").first).to_have_accessible_name(
-        "Dash Sales dashboard", timeout=10000
+        "Streamlit Listview demo", timeout=10000
     )
     expect(code).to_contain_text("icon_func=icon_framework")
     expect(notice).to_be_visible()
@@ -154,6 +154,57 @@ def test_python_apps_show_the_logos(page: Page):
     )
     expect(code).not_to_contain_text("icon_func")
     expect(notice).to_have_count(0)
+
+
+def test_the_label_and_the_help_follow_the_source(page: Page):
+    listview = page.get_by_test_id("stListview").first
+    label = listview.get_by_test_id("listview-widget-label")
+    expect(label).to_contain_text("Cities")
+
+    page.get_by_role("radio", name="Data", exact=True).click()
+    page.get_by_role("radio", name="Python apps", exact=True).click()
+    expect(label).to_contain_text("Python apps", timeout=10000)
+    listview.locator(".listview-help-trigger").hover()
+    help_text = listview.get_by_text("Pick from the list of Python apps.")
+    expect(help_text).to_be_visible()
+
+    # The fields of the Basic section show the texts of the source too.
+    page.get_by_role("radio", name="Basic", exact=True).click()
+    field = page.get_by_role("textbox", name="Label", exact=True)
+    expect(field).to_have_value("Python apps")
+    expect(page.get_by_role("textbox", name="Help", exact=True)).to_have_value(
+        "Pick from the list of Python apps."
+    )
+
+
+def test_another_source_keeps_a_label_that_the_user_typed(page: Page):
+    label = page.get_by_test_id("listview-widget-label").first
+    field = page.get_by_role("textbox", name="Label", exact=True)
+    field.fill("My list")
+    field.press("Enter")
+    expect(label).to_contain_text("My list", timeout=10000)
+
+    page.get_by_role("radio", name="Data", exact=True).click()
+    page.get_by_role("radio", name="Python apps", exact=True).click()
+    expect(page.get_by_test_id("stListviewOption-sales_dashboard").first).to_be_visible(
+        timeout=10000
+    )
+    expect(label).to_contain_text("My list")
+
+
+def test_the_label_field_on_screen_follows_the_source(page: Page):
+    """The button next to the list switches the source while Basic shows."""
+    pick_preset(page, "UPPERCASE")
+    page.get_by_role("radio", name="Basic", exact=True).click()
+    field = page.get_by_role("textbox", name="Label", exact=True)
+    expect(field).to_have_value("Cities")
+
+    page.get_by_role("button", name="Load an example without labels").click()
+
+    expect(field).to_have_value("Options", timeout=10000)
+    expect(page.get_by_test_id("listview-widget-label").first).to_contain_text(
+        "Options"
+    )
 
 
 def test_another_source_keeps_an_icon_preset_that_the_user_chose(page: Page):

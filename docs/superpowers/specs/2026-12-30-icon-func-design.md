@@ -168,9 +168,9 @@ The paths of the first six rows start at `streamlit_listview/`. `normalize_optio
 
 The demo offers one preset with Material icons and one with logos:
 
-- **The logos** are those of Dash, Gradio, Flask, Shiny, FastHTML, and NiceGUI, as the user asked.
-- **A new data source, *Python apps*,** lists twelve small apps, such as "Sales dashboard" and "Image classifier". The logo in front of each shows the framework it is built with, and the name of the framework is the icon's text. A list of the frameworks themselves would only repeat each label as an icon.
-- **The choice of *Python apps* turns the logos on,** and the choice of another source turns them off again.
+- **The logos** are those of Dash, Gradio, Flask, Shiny, FastHTML, NiceGUI, and Streamlit, as the user asked.
+- **A new data source, *Python apps*,** lists fourteen small apps, such as "Sales dashboard" and "Image classifier". The logo in front of each shows the framework it is built with, and the name of the framework is the icon's text. A list of the frameworks themselves would only repeat each label as an icon.
+- **The choice of *Python apps* turns the logos on,** and the choice of another source turns them off again. The label and the help text of the listview follow the source the same way. What the user typed or chose stays.
 - **The logos are addresses.** They point at the files in the projects' own GitHub repositories, each fixed to one commit. Each preset must stand alone in the generated code; four of the logos are too large to stand in it as `data:` strings (8 to 15 KB), and a `Path` would fail in an app that lacks the file. So the browser of a visitor loads the logos from GitHub, and this repository holds no copy of them.
 - **A caption names the owners.** It says that the logos stand for their projects and that no project endorses the demo, and it carries the trademark notice that Posit prescribes for Shiny.
 

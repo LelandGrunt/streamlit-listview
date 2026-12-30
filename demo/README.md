@@ -32,7 +32,9 @@ French texts to `texts`. The generated code updates as you change settings.
 
 The **Data source** control in the **Data** section offers five datasets:
 **Built-in cities**, **Python apps**, **Custom** (options you paste), **Empty**,
-and **Large**, a generated dataset of up to 100,000 items in groups of 100.
+and **Large**, a generated dataset of up to 100,000 items in groups of 100. Each
+source brings a label and a help text for the listview. A text that you typed
+stays when you switch the source.
 
 **Python apps** turns on the **Framework logo** preset: each app shows the logo of
 its framework. The user's browser loads the logos from GitHub, each at a fixed
@@ -46,6 +48,7 @@ commit:
 | Gradio | [`gradio-app/gradio`](https://github.com/gradio-app/gradio) | `js/_website/src/lib/assets/brand-assets/gradio-logo.svg` |
 | NiceGUI | [`zauberzeug/nicegui`](https://github.com/zauberzeug/nicegui) | `nicegui/static/favicon.ico` |
 | Shiny | [`rstudio/hex-stickers`](https://github.com/rstudio/hex-stickers) | `SVG/shiny.svg` |
+| Streamlit | [`streamlit/streamlit`](https://github.com/streamlit/streamlit) | `frontend/lib/src/assets/img/streamlit-logo/streamlit-mark-color.svg` |
 
 The logos stand for their projects, and no project endorses this demo. Shiny is a
 trademark of Posit Software, PBC, all rights reserved, and may be registered in
