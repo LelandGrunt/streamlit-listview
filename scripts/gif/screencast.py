@@ -82,6 +82,12 @@ TAB_ONLY_JS = """
 })();
 """
 
+# Streamlit starts its recorder when the countdown's last digit has faded out.
+# The digit then shows again until the page drops it, so without this rule the
+# video opens on a big "1". The rule hides the digit and keeps its animation,
+# whose end starts the recorder; display: none would cancel it.
+HIDE_COUNTDOWN_CSS = '[data-testid="stCountdown"] { opacity: 0 !important; }'
+
 # Counts finished script runs: Streamlit sets data-test-script-state on its app
 # root, and each change to "notRunning" ends a run.
 RUNS_JS = """
@@ -401,6 +407,7 @@ def record(url: str, webm: Path) -> None:
             page.goto(url)
             page.get_by_test_id("stListview").first.wait_for(timeout=90_000)
             page.wait_for_function("window.__tourRuns >= 1", timeout=90_000)
+            page.add_style_tag(content=HIDE_COUNTDOWN_CSS)
             page.get_by_test_id("stMainMenu").click()
             page.get_by_test_id("stMainMenuItem-recordScreencast").click()
             page.get_by_role("button", name="Start recording!").click()

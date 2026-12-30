@@ -1,8 +1,9 @@
-"""The capture guard of the README tour (scripts/gif/screencast.py) in Chromium.
+"""The page code of the README tour (scripts/gif/screencast.py) in Chromium.
 
 The guard decides what the recording shows: a capture of anything but the tab
 would put the desktop of whoever runs the script into a committed GIF. A stub
-stands in for the browser's getDisplayMedia, so no capture really starts.
+stands in for the browser's getDisplayMedia, so no capture really starts. The
+last test covers the style that keeps Streamlit's countdown out of the video.
 """
 
 import sys
@@ -15,7 +16,7 @@ from playwright.sync_api import Page
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "gif"))
 
-from screencast import TAB_ONLY_JS
+from screencast import HIDE_COUNTDOWN_CSS, TAB_ONLY_JS
 
 # The tour records in Chromium (screencast.py launches it), so the guard runs
 # only there; Playwright's WebKit offers no MediaDevices for the stub to patch.
@@ -95,3 +96,24 @@ def test_the_guard_asks_for_the_current_tab_and_passes_it_on(page: Page):
         "surfaceSwitching": "exclude",
         "monitorTypeSurfaces": "exclude",
     }
+
+
+# Streamlit's countdown in short: each digit fades out, then drops back to the
+# opacity of its rule, and the end of the last fade starts the recorder.
+COUNTDOWN_HTML = """
+<style>
+  @keyframes fade { 0% { opacity: 0 } 25% { opacity: 1 } 100% { opacity: 0 } }
+  [data-testid="stCountdown"] { opacity: 0.8; animation: fade 200ms }
+</style>
+<div data-testid="stCountdown" onanimationend="window.__ended = true">1</div>
+"""
+
+
+def test_the_countdown_is_invisible_but_still_ends(page: Page):
+    page.set_content(f"<style>{HIDE_COUNTDOWN_CSS}</style>{COUNTDOWN_HTML}")
+    countdown = page.get_by_test_id("stCountdown")
+    opacity = "e => getComputedStyle(e).opacity"
+    assert countdown.evaluate(opacity) == "0"
+    # Without this event Streamlit would never start its recorder.
+    page.wait_for_function("window.__ended === true", timeout=5_000)
+    assert countdown.evaluate(opacity) == "0"
