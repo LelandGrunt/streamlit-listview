@@ -257,7 +257,7 @@ listview(
 | `Path("logo.svg")`          | the image file: `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico` |
 | `"https://…"`, `"http://…"` | the image at this address                                                  |
 | `"data:image/…"`            | the image in the string                                                    |
-| `None`, `""` or NaN         | no icon                                                                    |
+| `None`, `""`, NaN, `pd.NA`  | no icon                                                                    |
 | a tuple `(icon, text)`      | any icon from above, with a text that explains it                          |
 
 Anything else, such as `"table"` or a file that does not exist, raises a `ValueError` that names the option.

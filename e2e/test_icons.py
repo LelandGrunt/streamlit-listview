@@ -118,6 +118,8 @@ def test_a_screen_reader_gets_the_text(with_icons: Locator):
         ("orders", "Table Orders"),
         ("view", "View OrdersView"),
         ("app", "App Sales app"),
+        # No text: the name of the Material icon must not show up.
+        ("long", "A label that is longer than one line of this list"),
         ("notes", "Notes"),
     ):
         expect(_row(with_icons, item_id)).to_have_accessible_name(name)

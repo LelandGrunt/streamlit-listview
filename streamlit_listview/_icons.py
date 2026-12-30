@@ -96,9 +96,8 @@ def _split(returned: Any) -> tuple[str | Path | None, str | None]:
                 f"not {len(returned)}: {returned!r}"
             )
         source, text = returned
-    # NaN is what df.to_dict("records") gives for a NULL cell, as for a label.
-    source = source if _is_usable_label(source) else None
-    text = text if _is_usable_label(text) else None
+    source = None if _is_null(source) else source
+    text = None if _is_null(text) else text
     if not isinstance(source, (str, Path, type(None))):
         raise ValueError(f"{_VALID_ICONS}, not a {type(source).__name__}: {source!r}")
     if not isinstance(text, (str, type(None))):
@@ -110,6 +109,17 @@ def _split(returned: Any) -> tuple[str | Path | None, str | None]:
     if isinstance(source, str):
         source = str.__str__(source)
     return source or None, str.__str__(text) if text else None
+
+
+def _is_null(value: Any) -> bool:
+    """True for ``None``, NaN and ``pd.NA``, the NULL cells of a DataFrame.
+
+    ``to_dict("records")`` gives ``None`` or NaN, as for a label. ``itertuples()``
+    and ``iterrows()`` give ``pd.NA`` for a nullable column. The name of its type
+    tells it, so this package imports no pandas.
+    """
+    type_name: str = type(value).__name__
+    return not _is_usable_label(value) or type_name == "NAType"
 
 
 def _icon_for(source: str | Path) -> dict[str, str]:

@@ -592,7 +592,7 @@ def listview(
           ``str`` never does.
         - The address of an image (``"https://..."`` or ``"http://..."``), which
           the user's browser loads, or a ``"data:image/..."`` string.
-        - ``None``, ``""`` or NaN for no icon.
+        - ``None``, ``""``, NaN or ``pd.NA`` for no icon.
         - A tuple ``(icon, text)``: any icon from above and a text that explains
           it. The text shows as a tooltip, and a screen reader speaks it before
           the label. Without a text, a screen reader skips the icon.

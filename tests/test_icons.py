@@ -4,6 +4,7 @@ import base64
 import enum
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from streamlit_listview._icons import add_icons, icon_source
@@ -61,18 +62,27 @@ def test_each_kind_of_icon(returned, kind, value):
 
 
 @pytest.mark.parametrize(
-    "returned", [None, "", NAN, (None, "Table"), ("", "Table"), (NAN, NAN)]
+    "returned",
+    [None, "", NAN, pd.NA, (None, "Table"), ("", "Table"), (NAN, NAN), (pd.NA, pd.NA)],
 )
 def test_no_icon(returned):
     items, icons = run(["a"], lambda _: returned)
     assert (items, icons) == ([{"id": "a", "label": "a"}], {})
 
 
-@pytest.mark.parametrize("text", [None, "", NAN])
+@pytest.mark.parametrize("text", [None, "", NAN, pd.NA])
 def test_an_icon_without_a_text(text):
     items, _ = run(["a"], lambda _: ("👓", text))
     assert "icon" in items[0]
     assert "icon_text" not in items[0]
+
+
+def test_a_null_cell_of_a_nullable_column_shows_no_icon():
+    # itertuples() hands out pd.NA there, while to_dict("records") gives None.
+    column = pd.array(["👓", None], dtype="string")
+    rows = list(pd.DataFrame({"icon": column}).itertuples())
+    items, _ = run([0, 1], lambda i: rows[i].icon)
+    assert ["icon" in item for item in items] == [True, False]
 
 
 def test_a_str_enum_member_as_the_text_counts_as_its_value():

@@ -181,6 +181,35 @@ describe("rows and their icons across reruns", () => {
     expect(rendersOnRerun(START, ["eye", "table"])).toEqual([]);
   });
 
+  it("renders only the new row when it brings a new icon", () => {
+    // In a tree, a new group leaves the other groups' rows alone. In a listbox
+    // every row renders again, because each one reports the size of the list.
+    const grouped = (rows: Row[], keys: string[]): ListviewData => {
+      const plain = data(rows, keys);
+      const items = plain.items.map((item) => ({
+        ...item,
+        group: item.id === "D" ? "New" : "Old",
+      }));
+      return { ...plain, items, collapsible_groups: true };
+    };
+    const { rerender } = render(
+      <Listview
+        data={grouped(START, ["table", "eye"])}
+        setStateValue={vi.fn()}
+      />,
+    );
+    iconRenders.mockClear();
+    const rows: Row[] = [...START, ["D", "check"]];
+    rerender(
+      <Listview
+        data={grouped(rows, ["check", "table", "eye"])}
+        setStateValue={vi.fn()}
+      />,
+    );
+    expect(iconRenders.mock.calls.flat()).toEqual(["D"]);
+    iconRenders.mockClear();
+  });
+
   it("renders only the row whose icon changed", () => {
     const rows: Row[] = [
       ["A", "table"],
