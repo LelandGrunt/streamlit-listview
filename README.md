@@ -22,6 +22,8 @@ A selectable, scrollable **list widget** for Streamlit — with grouping, search
 
 <p align="center"><sub>A 50-second tour of the <a href="https://st-listview-demo.streamlit.app/">demo app</a>: multi-select · search · collapsible groups · sorting · a default far down the list · brand themes · 100,000 options · the sidebar. Recorded with Streamlit's own <em>Record screen</em>.</sub></p>
 
+**Contents:** [Why listview?](#why-listview) · [Installation](#installation) · [Quickstart](#quickstart) · [Parameters](#parameters) · [Options](#options) · [Row icons](#row-icons) · [Sorting](#sorting) · [Collapsible groups](#collapsible-groups) · [Return value](#return-value) · [Changing parameters later](#changing-options-max_selections-or-selection_mode-later) · [Texts and languages](#texts-and-languages) · [Markdown](#markdown-label--help) · [Keyboard](#keyboard) · [Theming](#theming) · [Keying](#keying) · [Testing with AppTest](#testing-with-apptest) · [Large lists](#large-lists) · [Demo](#demo) · [Building from source](#building-from-source) · [License](#license)
+
 ## Why listview?
 
 `st.radio` and `st.multiselect` suit a handful of options. `st.radio` offers no search, groups or scrolling, and `st.multiselect` hides its options in a drop-down menu. `listview` keeps the whole list on the page:
@@ -40,7 +42,12 @@ A selectable, scrollable **list widget** for Streamlit — with grouping, search
 - **Jump to default** — scrolls the first `default` id into view on first render, and again whenever `default` changes; a collapsed group that holds it opens. The list scrolls, never the surrounding page.
 - **Native theming** — pure `--st-*` CSS variables, so light, dark, and custom themes apply automatically. No Bootstrap, no hardcoded palette.
 - **Markdown labels & help** — the Markdown of Streamlit's own widgets (GFM + Streamlit directives like `:red[…]`, badges, `:material/icon:`, `:streamlit:`, emoji), with three exceptions (see [Markdown](#markdown-label--help)).
-- **Keyboard access and ARIA markup** — `role="listbox"`/`option`, named `role="group"` per group header, the listbox named after your `label` (also when it is hidden or collapsed), each option's place in the whole list (`aria-posinset`/`aria-setsize`), and `aria-*` state. With `collapsible_groups=True` the list is a `role="tree"`: each group is a `treeitem` that reports whether it is open (`aria-expanded`; for a search, see [Collapsible groups](#collapsible-groups)), and its options are the `treeitem`s one level below. Arrow keys, Home/End, Enter/Space, `/` and Esc work as listed under [Keyboard](#keyboard). axe-core checks the markup against WCAG 2.1 A and AA in both themes; no screen reader has been tested ([HARNESS.md](https://github.com/LelandGrunt/streamlit-listview/blob/HEAD/HARNESS.md) lists the checks).
+- **Keyboard access and ARIA markup** — the [Keyboard](#keyboard) section lists the keys.
+  - The list is a `role="listbox"` and each row an `option`. In a grouped list, each group is a `role="group"` with the name of its header.
+  - The list takes its accessible name from your `label`, also when the label is hidden or collapsed.
+  - Each option reports its state (`aria-selected`, `aria-disabled`) and its place in the whole list (`aria-posinset`, `aria-setsize`).
+  - With `collapsible_groups=True`, a grouped list is a `role="tree"`. Each group is a `treeitem` that reports whether it is open (`aria-expanded`; for a search, see [Collapsible groups](#collapsible-groups)). Its options are the `treeitem`s one level below, and each reports its place in the group.
+  - axe-core checks the markup against WCAG 2.1 A and AA in both themes. No screen reader has been tested. [HARNESS.md](https://github.com/LelandGrunt/streamlit-listview/blob/HEAD/HARNESS.md) lists the checks.
 - **Row icons** — `icon_func` puts a Material icon, an emoji or an image in front of each label (see [Row icons](#row-icons)). A text can explain the icon.
 - **Large lists** — the browser lays out and paints only the rows near the visible frame, so in the benchmark a list of 100,000 options scrolled at 60 frames per second in Chromium (see [Large lists](#large-lists)).
 - **Returns what you passed in** — select a dict, get that dict back (metadata and all); an entry the user adds comes back in the same type.
@@ -90,6 +97,7 @@ choice = listview(
     "Pick ingredients",
     [
         {"id": "apple", "label": "Apple", "group": "Fruit"},
+        {"id": "banana", "label": "Banana", "group": "Fruit"},
         {"id": "carrot", "label": "Carrot", "group": "Vegetable"},
         {"id": "salmon", "label": "Salmon", "group": "Fish", "disabled": True},
     ],
@@ -187,7 +195,7 @@ def listview(
 | `kwargs`             | Keyword arguments for `on_change`: a dict with `str` keys.                                                                           |
 | `key`                | Widget identity across reruns — strongly recommended (see [Keying](#keying)).                                                        |
 
-Every invalid argument raises `ValueError` before the widget renders, a wrong type included. The flags take a `bool`, and the sizes and `max_selections` a Python `int`: `True`, `300.0` and a NumPy integer are refused. `default` takes one id in single mode and a list of ids in multi mode.
+Every invalid argument except `key` raises `ValueError` before the widget renders, a wrong type included. Streamlit checks `key` itself: an empty or duplicate key raises an error of Streamlit's own, which is not a `ValueError`. The flags take a `bool`, and the sizes and `max_selections` a Python `int`: `True`, `300.0` and a NumPy integer are refused. `default` takes one id in single mode and a list of ids in multi mode.
 
 ### Options
 
@@ -197,17 +205,23 @@ Every invalid argument raises `ValueError` before the widget renders, a wrong ty
   - `label` (optional display text). When it is missing, `None` or NaN, `format_func(option)` supplies the label, or `str(id)` when `format_func` is `None` (the default). `df.to_dict("records")` yields `None` or NaN for a NULL cell.
   - `group` (optional `str`). Options sharing a `group` render under one header. Once any option has a `group`, the options without one render last, under the `ungrouped_label` header. A group named like that header shares their block; set another `ungrouped_label`, such as `"N/A"`, to keep the two apart.
   - `disabled` (optional `bool`; visible but not selectable)
-  - any **extra fields** (e.g. a `payload`) are never rendered directly, and come back untouched in the selection result — handy for attaching your own metadata to an option. `format_func` and `icon_func` *can* read them to build the label and to pick the icon (see below).
+  - any **extra fields**, such as a `payload`, come back untouched in the selection result and never render on their own. Use them to attach metadata to an option. `format_func` and `icon_func` can read them to build the label and to pick the icon (see below).
+
+A NULL cell in the `group` or `disabled` column of a DataFrame raises `ValueError`: only `label` accepts `None` and NaN. Fill the other two columns first. A group with the name of the `ungrouped_label` header, "Other" by default, joins the options without a group:
+
+```python
+options = df.fillna({"group": "Other", "disabled": False}).to_dict("records")
+```
 
 An empty `options` with `accept_new_options=False` leaves nothing to select: the widget is disabled and shows `placeholder`, by default "No options to select".
 
-Ids are validated at the boundary, because the frontend identifies each row by JavaScript `String(id)`. They must be **unique as rendered**: `1` and `"1"` collide. An `int` id must fit JavaScript's safe-integer range (`abs(id) <= 2**53 - 1`), because the payload travels as JSON and larger ints lose precision as doubles; use the string form for BIGINT or snowflake keys.
+`listview()` checks every id, because the frontend identifies each row by JavaScript `String(id)`. Ids must be **unique as rendered**: `1` and `"1"` collide. An `int` id must fit JavaScript's safe-integer range, `abs(id) <= 2**53 - 1`. The options travel as JSON, and a larger int would lose precision in the browser. Pass BIGINT and snowflake keys as strings.
 
 An id that subclasses `str` or `int`, such as a member of `class Color(str, Enum)` or of an `IntEnum`, counts as its value, the form in which JSON carries it: a click on the row of `Color.RED` returns that option, `default="red"` names that row, and `Color.RED` collides with `"red"`. Its label stays `str(id)`, here `"Color.RED"`, unless the option has a `label` or `format_func` supplies one.
 
 `default` ids are validated exactly like option ids: `str` or `int` only (`bool` is rejected), an `int` must satisfy `abs(id) <= 2**53 - 1`, and — unless `accept_new_options=True` — each must name an option by its rendered `String(id)` identity. With `accept_new_options=True` and int options, an unknown `default` must be a whole number (`42` or `"42"`), because it comes back as an int; anything else raises `ValueError`.
 
-`format_func` runs server-side, receives the **option as passed** — the dict for dict options, the scalar itself for simple values — and returns its display label. An explicit `label` always wins, so you can format some rows and hand-write the rest. Because the whole option arrives, the label can be built from fields the widget never renders:
+`format_func` returns the display label of an option. It runs on the server and receives the **option as passed**: the dict for dict options, the scalar itself for simple values. An explicit `label` always wins, so you can format some rows and write the labels of the rest yourself. The label can use fields that the widget never renders:
 
 ```python
 listview(
@@ -226,7 +240,7 @@ Two things to know about which options reach it:
 - `{"label": None}` and `{"label": nan}` *carry* a `label` key and still go through `format_func`, because neither is usable display text — and that is exactly what `df.to_dict("records")` produces for a NULL cell. So "all my dicts have a `label`" is not a safe assumption; write the formatter to cope, or it will raise a `ValueError` naming the option.
 - Scalar options arrive as themselves, so one formatter has to handle both shapes if your data mixes them: `option["id"] if isinstance(option, dict) else option`.
 
-`format_func=None` (the default) means *no* formatter: the label is `str(id)`. Don't pass `str` to get that — `str` would receive the option and render a dict repr. The option you get is your own object, not a copy; treat it as read-only.
+With `format_func=None` (the default), the label is `str(id)`. Do not pass `str` itself: it would receive the whole option and show the repr of a dict. The function receives your own object, not a copy, so treat the option as read-only.
 
 #### Row icons
 
@@ -256,7 +270,7 @@ listview(
 | `icon_func` returns         | The row shows                                                              |
 | --------------------------- | -------------------------------------------------------------------------- |
 | `":material/table:"`        | the Material icon, in the color of the row's text                          |
-| `"👓"`                       | the emoji or symbol                                                        |
+| `"👓"`                       | the emoji or symbol, unless it is ASCII, such as `"#"`                     |
 | `Path("logo.svg")`          | the image file: `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico` |
 | `"https://…"`, `"http://…"` | the image at this address                                                  |
 | `"data:image/…"`            | the image in the string                                                    |
@@ -267,6 +281,7 @@ Anything else, such as `"table"` or a file that does not exist, raises a `ValueE
 
 - **Only a `Path` reads a file; a string never does.** Icons often come from your data. If a string could name a file, that data could read files of your server. A relative path starts at the working directory; `Path(__file__).parent / "logo.svg"` finds a file beside your script.
 - **The text shows as a tooltip, and a screen reader speaks it before the label:** "Table Orders". Without a text, a screen reader skips the icon. A listview with `disabled=True` shows no tooltip.
+- **Any other string with a non-ASCII character shows as it is.** `listview()` tells an emoji from a word by its characters only. `"table"` raises, but `"Größe"` shows as text in the place of the icon.
 - **The labels line up.** Once any option has an icon, every row keeps the space for one. An entry that the user added has no icon.
 - **A Material icon follows the theme, an image does not.** Where an image is hard to see on a dark background, return another one while `st.context.theme.type` is `"dark"`.
 - **A misspelled Material name shows as cut-off letters.** Streamlit publishes no list of the names, so `listview()` cannot check them.
@@ -290,7 +305,7 @@ With `collapsible_groups=True` every group header becomes a toggle. `collapsed_g
 
 A double-click on a header opens or closes all groups. The first click toggles its group, and the second gives every other group the same state. That includes a group that the search hides. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Nothing in the widget shows this, so mention it in `help` when your list has many groups.
 
-The sharp edge of "per group": with `collapsed_groups="all"`, a **brand-new group that appears after mount starts collapsed**. If you append a group to a live list and want it open, name the groups explicitly instead of using `"all"`. A group that disappears and later comes back still counts as seen, so it returns **open** rather than collapsed a second time.
+With `collapsed_groups="all"`, a **group that first appears after mount starts collapsed** too. To append an open group to a live list, name the collapsed groups in a list instead of using `"all"`. A group that disappears and later comes back still counts as seen, so it returns **open**.
 
 In a grouped list, the header of the options without a group is a toggle too. `collapsed_groups="all"` collapses it, and so does a list that names `ungrouped_label`.
 
@@ -351,13 +366,13 @@ A selected option that merely became `disabled` is **not** dropped. The user can
 Three consequences to plan for:
 
 - **`on_change` fires once**, on the rerun after the one that changed the parameters: the widget receives the new parameters in that rerun, and its correction starts the next one. A correction is written back through the same channel a click uses, and Components V2 offers no second one, so the callback receives no sign of where a change came from. The returned value shows it; see the example below.
-- **The returned value never shows the uncorrected selection.** The write-back triggers the rerun that carries the correction, so it arrives one rerun late. `listview()` therefore applies the same rules on the way out. It never returns more options than you allow or one row twice, and it returns an option you removed only as a new entry, under `accept_new_options=True`:
+- **The returned value never shows the uncorrected selection.** The write-back triggers the rerun that carries the correction, so it arrives one rerun late. `listview()` therefore applies the same rules before it returns. It never returns more options than you allow or one row twice, and it returns an option you removed only as a new entry, under `accept_new_options=True`:
   - it matches ids to options by their rendered `String(id)` identity;
   - it drops an id that matches no option, or keeps it as a new entry in the type of the other options when `accept_new_options=True`;
   - it collapses duplicate spellings of one row;
   - it truncates the multi list to `max_selections` and keeps the earliest-selected entries, as the widget does.
 
-  Nothing lags: once you add the int `7` to `options`, a typed `"7"` comes back as that option on the same rerun.
+  The returned value is therefore current on every rerun. Once you add the int `7` to `options`, for example, a typed `"7"` comes back as that option on the same rerun.
 - **`default` must still fit.** A keyed widget applies `default` only at mount, but every call checks it against the current parameters, whatever the widget has selected. A `default` that names a removed option (without `accept_new_options`), holds more ids than a lowered `max_selections`, or is a list after a switch to `"single"` raises `ValueError`. Change `default` together with the parameters, or pass `None`.
 
 The rerun that changes the parameters already returns the corrected value. The rerun that a correction's callback belongs to therefore returns the same value again, while the rerun after a click returns a new one. To act on user input only, let the callback set a flag, and compare the value with the one the previous run returned:
@@ -491,7 +506,12 @@ Three names that only a screen reader speaks stay English: "Search" for the sear
 
 `label` and `help` render Markdown the way Streamlit's own widgets do:
 
-- **`label`** — restricted **inline** tier: bold, italics, strikethrough, inline `code`, links, inline images, plus Streamlit extras (`:red[…]` and other colors, `:color-background[…]`, `:color-badge[…]`, `:small[…]`, `:material/icon:`, `:streamlit:`, emoji shortcodes). Block elements are suppressed.
+- **`label`** — restricted **inline** tier: bold, italics, strikethrough, inline `code`, links, inline images, plus Streamlit's extras. Block elements are suppressed. The extras are:
+  - colors: `:red[…]`, `:red-background[…]` and `:red-badge[…]`, also with `orange`, `yellow`, `green`, `blue`, `violet` and `gray`;
+  - CSS colors: `:color[…]{foreground="#d50000" background="yellow"}`;
+  - text styles: `:small[…]` and `:shimmer[…]`;
+  - icons: `:material/icon:`, `:streamlit:` and emoji shortcodes;
+  - typographic symbols: `->` becomes →, `>=` becomes ≥.
 - **`help`** — full **GitHub-Flavored Markdown** (headings, lists, tables, blockquotes, fenced code, …) plus the same extras. Shown only when `label_visibility="visible"`.
 
 > **Note:** Three Streamlit features are not supported. LaTeX/KaTeX (`$…$`) and the `rainbow` and `primary` colors (`:rainbow[…]`, `:primary-badge[…]` and the like) render as literal text. There is no `unsafe_allow_html`: raw HTML stays escaped.
@@ -529,15 +549,19 @@ All styling uses Streamlit's `--st-*` CSS custom properties (e.g. `--st-primary-
 
 The list itself looks like an open `st.selectbox` menu, and each state borrows the native widget that plays the same part:
 
-- **Hover** — the menu's grey highlight pill, computed with the same formula Streamlit's theme uses, so it follows custom themes too.
+- **Hover** — the menu's gray highlight pill, computed with the same formula Streamlit's theme uses, so it follows custom themes too.
 - **Selected rows** — an active `st.pills`: the primary color at 10 % with primary-colored text.
 - **Group headers** — the `st.dataframe` header band.
-- **Search field** — filled like `st.text_input`.
+- **Search and add fields** — the fill and the border of `st.text_input`.
 - **Frame** — turns the primary color only while the widget has focus, like every native input; hovering or scrolling leaves it alone. A click anywhere inside the frame, including the empty space below a short list, focuses the list.
 
-In `st.sidebar` the widget detects its container and adapts. Streamlit's sidebar theme swaps `--st-background-color` with `--st-secondary-background-color`; the list undoes that swap and stays on the menu's surface, which is what `st.selectbox` opens onto in either container (white in the light theme, `#0e1117` in the dark one). The search field swaps with it and keeps the other of the two background colors, so it stands out from the list wherever your theme gives the two different values. Nothing to configure, and a custom `[theme.sidebar]` is respected — the colors are derived from the tokens, never hardcoded.
+In `st.sidebar`, the list paints the surface of an `st.selectbox` menu that opens there. You configure nothing:
 
-The hover highlight uses CSS relative color syntax (Chrome/Edge 119+, Firefox 128+, Safari 18+). Older browsers show a close approximation instead.
+- **List** — `--st-background-color` in the main body and `--st-secondary-background-color` in the sidebar, as Streamlit's own menus do. The built-in themes of Streamlit 1.67 and later give the sidebar colors of its own, so a list there differs from one in the main body, as the two menus do.
+- **Search and add fields** — the other one of the two colors, so they stand out from the list wherever your theme gives the two different values.
+- **Custom themes** — a `[theme.sidebar]` section applies too, because every color comes from the theme's variables.
+
+The hover highlight uses CSS relative color syntax and `round()` (Chrome/Edge 125+, Firefox 128+, Safari 18+). Older browsers show a close approximation instead.
 
 ### Keying
 
@@ -642,14 +666,14 @@ The demo needs Streamlit ≥ 1.56 and the package **installed**. The first `uv r
 From the directory containing the root `pyproject.toml`:
 
 ```sh
-uv venv                                # once, if there is no .venv yet
-uv pip install -e . --force-reinstall
+uv venv   # once, if there is no .venv yet
+uv pip install -e . --reinstall-package streamlit-listview
 ```
 
-On a clean clone this also triggers the frontend build via the build backend
-(Node.js ≥ 24 required). Set `LISTVIEW_SKIP_NPM_BUILD=1` to skip it when the
-bundle is already built — e.g. after a manual `npm run build` in
-`streamlit_listview/frontend/`.
+The second command installs the package again on every run and leaves installed
+dependencies alone. Each run also builds the frontend, which needs Node.js ≥ 24
+and npm. Set `LISTVIEW_SKIP_NPM_BUILD=1` to skip that build when the bundle is
+current, such as after `npm run build` in `streamlit_listview/frontend/`.
 
 ### Checks before each commit
 
@@ -662,6 +686,10 @@ CI runs them on every file:
 - Frontend: `tsc` (type check), [oxlint](https://oxc.rs/) (lint),
   [Prettier](https://prettier.io/) (format) and `npm audit` (known
   vulnerabilities in `package-lock.json`).
+- Whole repository: [gitleaks](https://github.com/gitleaks/gitleaks) (secrets),
+  [typos](https://github.com/crate-ci/typos) (spelling) and
+  [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2)
+  (Markdown).
 
 Set up the hook once per clone. The frontend checks also need `npm ci` in
 `streamlit_listview/frontend/`.
@@ -672,6 +700,32 @@ pre-commit install --allow-missing-config
 ```
 
 `pre-commit run --all-files` runs every check on demand.
+
+### Run the tests
+
+The Python tests need the `devel` extra, which `uv run` installs:
+
+```sh
+uv run --extra devel pytest tests/
+```
+
+The frontend tests check the built bundle, so build it first. Run both commands
+in `streamlit_listview/frontend/`, after `npm ci`:
+
+```sh
+npm run build
+npm test
+```
+
+The browser tests need the bundle too, and Chromium:
+
+```sh
+uv run --extra devel playwright install chromium
+uv run --extra devel pytest e2e/
+```
+
+[HARNESS.md](https://github.com/LelandGrunt/streamlit-listview/blob/HEAD/HARNESS.md)
+describes every check and the stage at which it runs.
 
 ### Build a wheel
 
