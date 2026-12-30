@@ -316,7 +316,7 @@ Expected: 9 passed.
 - `README.md`, parameter table, `collapsible_groups`: "Makes every group header a collapse/expand toggle; a double-click toggles all groups."
 - `streamlit_listview/__init__.py`, `collapsible_groups`: add "A double-click on a header, or Shift with the right or left arrow key, opens or closes all groups."
 - `demo/app.py`: the `help` of the *Collapsible groups* toggle becomes "Let users collapse and expand each group header. A double-click on a header toggles all groups."
-- `CHANGELOG.md`, *Unreleased*, *Added*: "**A double-click on a group header opens or closes all groups.** With `collapsible_groups=True`, the first click toggles its group as before, and the second gives every other group the same state. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Before, the second click could hit another header, or select a row that had moved under the pointer. See [Collapsible groups](README.md#collapsible-groups)."
+- `CHANGELOG.md`, *Unreleased*, *Added*: "**A double-click on a group header opens or closes all groups.** With `collapsible_groups=True`, the first click toggles its group as before, and the second gives every other group the same state. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Before, the second click could hit another header, or select a row that had moved under the pointer. See [Collapsible groups](../../../README.md#collapsible-groups)."
 - `frontend/CLAUDE.md`: add `useHeaderClicks` to the list of hooks, and a bullet to *Collapsible groups make a tree* that says why the second click is caught in the capture phase of the body.
 
 - [ ] **Step 10: Compare the look and regenerate the hero GIF**
