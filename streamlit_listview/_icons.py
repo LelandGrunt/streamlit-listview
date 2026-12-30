@@ -169,7 +169,7 @@ def _data_uri(path: Path) -> str:
 def _key_for(icon: dict[str, str]) -> str:
     """A short hash of the icon's content.
 
-    Never a number for its place: when a click changes one icon, the others would
+    Never a number for its place. When a click changes one icon, the others would
     get new numbers, and the frontend would render every row again.
     """
     content = f"{icon['kind']}\0{icon['value']}".encode("utf-8", "surrogatepass")

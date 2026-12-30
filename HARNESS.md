@@ -138,7 +138,7 @@ flowchart LR
 
 ### Dependency scanning and pinning
 
-- **uv audit** checks `uv.lock` against the advisory databases. `--locked` also fails when `uv.lock` disagrees with `pyproject.toml`. An advisory without a fix goes into the hook's `args` as `--ignore-until-fixed=<id>`, below a comment that gives the reason; the hook reports it again once a fix appears.
+- **uv audit** checks `uv.lock` against the advisory databases. `--locked` also fails when `uv.lock` disagrees with `pyproject.toml`. An advisory without a fix goes into the hook's `args` as `--ignore-until-fixed=<id>`, below a comment that gives the reason. The hook reports it again once a fix appears.
 - **npm audit** checks `package-lock.json`.
 - **The shipped bundle comes from the lockfile.** `npm ci` installs exactly `package-lock.json` in CI, in the release job and in the push gate.
 - **Two Python environments test the code.** The ty hook, the push gate's pytest and e2e steps and the manual `e2e-browsers` hook use `uv.lock` (`--frozen`, `--locked`). CI and the release job install the test environment with `uv pip install`, which takes the newest versions that `pyproject.toml` admits; the comments at those steps give the reason. The wheel bundles no Python package; it declares `streamlit >= 1.51`.
@@ -170,7 +170,8 @@ flowchart LR
 
 - **Five rules exist in both languages:** row identity, the canonical integer for new entries, the block a row renders in, the row of a new entry with dict options, and the reconciliation of the selection. The root `CLAUDE.md` names both copies of each. Both suites test the canonical-integer rule with the same input table.
 - **The e2e suite** (Playwright) drives a real Streamlit server: harness apps, the demo, and regression tests for fixed rendering bugs. CI's `e2e` job, the release workflow and the push gate run it in Chromium; a manual hook runs it in Firefox and WebKit.
-  - `e2e/test_accessibility.py` scans the widget with axe-core against WCAG 2.1 A and AA, in seven states and both themes. Its `color-contrast` rule is the contrast check. The scan drops one false positive: `label-content-name-mismatch` counts the rows inside a collapsible group as part of the group's label. It drops the finding only while the group's name contains its header's text. `e2e/test_help_popover.py` runs the same scan on a listview whose label is written as code, `e2e/test_features.py` on one with German texts, and `e2e/test_icons.py` on one with row icons, in both themes.
+  - `e2e/test_accessibility.py` scans the widget with axe-core against WCAG 2.1 A and AA, in seven states and both themes. Its `color-contrast` rule is the contrast check. The scan drops one false positive: `label-content-name-mismatch` counts the rows inside a collapsible group as part of the group's label. It drops the finding only while the group's name contains its header's text.
+  - Three more modules run the same scan. `e2e/test_help_popover.py` covers a label written as code, `e2e/test_features.py` German texts, and `e2e/test_icons.py` row icons in both themes.
   - *Gaps and next steps* lists the widget defects that the scan excepts or that make a test skip a browser. A test fails once the scan stops reporting an excepted defect, so the defect's fix removes its entry.
   - The native-parity tests compare the widget's measured colors with the native Streamlit widget on the same page, never with a hardcoded value. They run again under the dark theme.
 - **The benchmarks and the visual comparison** run by hand. [BENCHMARKS.md](BENCHMARKS.md) and [scripts/gif/README.md](scripts/gif/README.md) describe them.
@@ -332,7 +333,7 @@ The tables follow the nine categories of the Harness Inventory and list each of 
 
 | Layer | Def | Status | In this project | Stage | Closed loop |
 |---|:-:|:-:|---|---|---|
-| Complexity metrics | 🟢 | ✅ | ruff C901 and oxlint `complexity`, limit 10; nine older functions carry a suppression with the reason | pre-commit, push gate, CI, release | yes |
+| Complexity metrics | 🟢 | ✅ | ruff C901 and oxlint `complexity`, limit 10; four older functions carry a suppression with the reason | pre-commit, push gate, CI, release | yes |
 | API contract lint | 🟡 | — | no HTTP API | — | — |
 | Fagan inspection | 🔴 | — | one maintainer | — | — |
 | Code review | 🔴 | ◐ | the maintainer reviews and pushes; GitHub requires no pull request | maintainer | indirect |
@@ -358,10 +359,10 @@ The tables follow the nine categories of the Harness Inventory and list each of 
 
 | Layer | Def | Status | In this project | Stage | Closed loop |
 |---|:-:|:-:|---|---|---|
-| Accessibility, automated | 🟢 | ✅ | axe-core scans the widget against WCAG 2.1 A and AA in seven states, and a list with row icons, in both themes; unit tests assert the listbox and tree roles and the ARIA states | push gate, CI, release | yes |
+| Accessibility, automated | 🟢 | ✅ | axe-core scans the widget in seven states and with row icons, against WCAG 2.1 A and AA, in both themes; unit tests assert the listbox and tree roles and the ARIA states | push gate, CI, release | yes |
 | Contrast checker | 🟢 | ✅ | axe-core's `color-contrast` rule, in both themes | push gate, CI, release | yes |
 | Cross-browser tests | 🟢 | ◐ | the e2e suite in Firefox and WebKit, a manual hook that the release skill runs | manual | yes |
-| UI prose lint | 🟢 | — | the caller writes the label, the options and the help; the widget's own text is nine short English strings in `_texts.py`, which the app can replace, and three accessible names; all are reviewed with the code | — | — |
+| UI prose lint | 🟢 | — | the caller writes the label, the options and the help; the widget's own ten English texts in `_texts.py` and its three accessible names are reviewed with the code | — | — |
 | Accessibility, manual | 🟡 | ✗ | no screen-reader audit | — | — |
 | i18n lint | 🟡 | ◐ | the app can replace every visible text of the widget through `texts`, and `listview()` refuses an unknown key; a unit test checks that the demo's German and French texts are complete. No check finds an English text hard-coded in the frontend, and three accessible names stay English | push gate, CI, release | partial |
 | Visual regression | 🔴 | ◐ | GIF comparison and native-parity tests, as under *Testing* | manual | partial |

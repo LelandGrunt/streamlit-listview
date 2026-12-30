@@ -497,10 +497,9 @@ def render_data(cfg):
         default=cfg["data_source"],
         required=True,
         help=(
-            "Built-in city dataset, apps with the logo of their Python "
-            "framework, your own pasted options, an empty list to see the "
-            "placeholder, or a large generated dataset to feel render "
-            "performance."
+            "The options of the list. **Python apps** shows logos as row icons, "
+            "**Custom** takes options you paste, **Empty** shows the placeholder, "
+            "and **Large** tests the performance."
         ),
         on_change=lambda: _select_source(st.session_state["cfg_data_source"]),
         key="cfg_data_source",

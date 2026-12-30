@@ -602,7 +602,8 @@ def listview(
         ``None`` (default), the list shows no icons.
 
         Anything else, such as ``"table"`` or a file that does not exist, raises
-        ``ValueError`` and names the option, as does an error in the function.
+        ``ValueError``, and so does an error in the function. The message names
+        the option.
 
     enable_search : bool
         Whether a search field filters the rows. The list keeps the rows whose
@@ -676,8 +677,8 @@ def listview(
 
         An unknown ``default`` follows the same rule; with ``int`` options, it
         must be a whole number. The entry stays a row of the widget until the
-        user removes it, with the × on its row or the Delete key, or the widget
-        loses its state; ``listview()`` never adds it to ``options``.
+        user removes it or the widget loses its state. The × on its row and the
+        Delete key remove it. ``listview()`` never adds it to ``options``.
         ``max_selections`` still applies.
 
     max_selections : int or None

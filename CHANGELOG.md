@@ -6,27 +6,40 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 
 ### Added
 
-- **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers ten texts, among them the add field, the Select all toggle and the three hints below the add field. A missing key keeps the English text. The type `ListviewTexts` names the keys for editors and type checkers. See [Texts and languages](README.md#texts-and-languages).
+- **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers ten texts, such as the text of the add field and the label of the Select all toggle. A missing key keeps the English text. The type `ListviewTexts` names the keys for editors and type checkers. See [Texts and languages](README.md#texts-and-languages).
 - **`pick_texts` picks the texts for the user's language.** `texts=pick_texts(TEXTS, st.context.locale)` takes the best match from a dict keyed by locale: a user with `de-AT` gets the texts of `de-DE`. Without a match the listview stays English.
 - **A double-click on a group header opens or closes all groups.** With `collapsible_groups=True`, the first click toggles its group as before, and the second gives every other group the same state. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Before, the second click could hit another header, or select a row that had moved under the pointer. See [Collapsible groups](README.md#collapsible-groups).
-- **Users can remove an entry they added.** With `accept_new_options=True`, each added entry shows a ×. A click on it removes the entry, and so does Delete or Backspace while its row has the focus. Before, a mistyped entry stayed in the list until the listview started again. `on_change` runs only when the entry was selected. The × also shows on an entry that only `default` names, and on a selected option that you removed from `options`. The text `remove_option` translates the tooltip of the ×. Your app needs no change. See [Return value](README.md#return-value).
-- **`icon_func` puts an icon in front of each label:** a Material icon, an emoji, or an image such as an SVG logo. The function receives an option and returns `":material/table:"`, `"👓"`, `Path("logo.svg")` or the address of an image. As a tuple, `(icon, text)`, it adds a text that shows as a tooltip and that a screen reader speaks. The labels line up, also when only some options have an icon. In tests, `Option` of `streamlit_listview.testing` has the new fields `icon` and `icon_text`. Without `icon_func`, the listview looks as before. See [Row icons](README.md#row-icons).
+- **Users can remove an entry they added.** With `accept_new_options=True`, each added entry shows a ×. A click on it removes the entry, and so does Delete or Backspace while its row has the focus. Before, a mistyped entry stayed in the list until the listview started again. See [Return value](README.md#return-value).
+  - The × also shows on an entry that only `default` names, and on a selected option that you removed from `options`.
+  - `on_change` runs only when the removed entry was selected.
+  - The text `remove_option` translates the tooltip of the ×.
+  - Your app needs no change.
+- **`icon_func` puts an icon in front of each label.** The icon is a Material icon, an emoji, or an image such as an SVG logo. The function receives an option and returns `":material/table:"`, `"👓"`, `Path("logo.svg")`, or the address of an image. The labels line up, also when only some options have an icon. See [Row icons](README.md#row-icons).
+  - A tuple `(icon, text)` adds a text, which shows as a tooltip and which a screen reader speaks.
+  - In tests, `Option` of `streamlit_listview.testing` has the new fields `icon` and `icon_text`.
+  - Without `icon_func`, the listview looks as before.
 - The demo switches the listview's texts between English, German and French, in the **Behavior** section.
 - The demo offers two presets for `icon_func` in the **Formatting** section. Its new data source **Python apps** shows the logos of Dash, FastHTML, Flask, Gradio, NiceGUI and Streamlit.
 - The label and the help text of the demo's listview follow the data source. Before, they named cities over every list.
 
 ### Changed
 
-- **The header with a pinned search field fits a toggle label of any length.** With `pin_search=True` and `select_all=True`, a longer label moves to its own line below the field instead of taking the field's room. The toggle now always takes the width of its longer label, so a click no longer moves the field's edge. In English the field is therefore about 15 px narrower while the toggle reads "Select all". On a line of its own, the toggle stands at the right edge instead of the left.
+- **The header with a pinned search field fits a toggle label of any length.** With `pin_search=True` and `select_all=True`, a longer label moves to its own line below the field instead of taking the field's room. The toggle now takes the width of its longer label, so a click leaves the field's edge in place. In English the field is therefore about 15 px narrower while the toggle reads "Select all". On a line of its own, the toggle stands at the right edge instead of the left.
 - **`search_placeholder` and `ungrouped_label` default to `None`.** The listview still shows "Search" and "Other" unless `texts` replaces them.
-- **The bundled JavaScript libraries move to their newest patch releases.** The listview looks and behaves as before. For maintainers: the development tools move to their newest releases too, among them vitest 5.1, vite 8.4, TypeScript 7.1, axe-core 4.14, Playwright 1.66, ruff 0.17.8, ty 1.5 and uv 0.14, and `uv.lock` pins Streamlit 1.69. vitest 5 drops `--outputJson` and `--compare`; BENCHMARKS.md describes how to save and compare results now.
+- **The bundled JavaScript libraries move to their newest patch releases.** The listview looks and behaves as before.
+- For maintainers: the development tools move to their newest releases.
+  - Among them are vitest 5.1, vite 8.4, TypeScript 7.1, axe-core 4.14, Playwright 1.66, ruff 0.17.8, ty 1.5, and uv 0.14.
+  - `uv.lock` pins Streamlit 1.69.
+  - vitest 5 drops `--outputJson` and `--compare`. [BENCHMARKS.md](BENCHMARKS.md) describes how to save and compare results.
 
 ### Fixed
 
 - **An added entry that you store in `options` leaves the list when you delete it there.** Before, it came back as an added entry after the user had deselected it. A selected entry stays, as every selected option does with `accept_new_options=True`.
-- **A word wider than the listview breaks** in a group header, in the text of an empty list and in the hint below the add field. Before, a long group name or `placeholder` made the list scroll sideways.
-- **The list keeps the focused row in view when its rows differ in height.** In a list with a short first label and longer ones that wrap, End could leave the focused row up to 2,240 px below the frame. Enter then selected a row that the user could not see. In Firefox and in WebKit, Safari's engine, a single arrow key could do the same. The scroll to an added entry had the same fault, and so had the jump to `default` in Chromium.
-- **The jump to `default` works in a tab that is not open.** Before, the list stood at its top when the user opened the tab. In Chromium, a list below the fold or in a closed expander could also show rows other than the default when it came into view.
+- **A word wider than the listview breaks onto the next line.** This holds for a group header, the text of an empty list, and the hint below the add field. Before, a long group name or `placeholder` made the list scroll sideways.
+- **The list keeps the focused row in view when its rows differ in height.** Before, End could leave the focused row up to 2,240 px below the frame. This happened in a list with a short first label and longer ones that wrap. Enter then selected a row that the user could not see.
+  - In Firefox and in WebKit, Safari's engine, a single arrow key could do the same.
+  - The scroll to an added entry had the same fault, and so had the jump to `default` in Chromium.
+- **The jump to `default` works in a tab that is not open.** Before, the list stood at its top when the user opened the tab. In Chromium, a list in a closed expander or further down the page could miss the default too.
 
 ## [1.2.0] - 2026-11-25
 

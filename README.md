@@ -31,12 +31,17 @@ A selectable, scrollable **list widget** for Streamlit — with grouping, search
 - **Live search** — filters by label as you type, optionally **pinned** (stays put while the list scrolls).
 - **Sorting** — order items, group headers, or both alphabetically (ascending or descending).
 - **Select all / Deselect all** toggle for multi-select, scoped to the rows matching the current search — including rows inside collapsed groups (collapse is visual, not a filter) — excluding disabled rows. Select all adds the rows in the order shown, so a `max_selections` cap takes them from the top of the list.
-- **Add new options** — let users enter values that aren't in the list, in a field below it; each comes back in the type of the other options (see [Return value](#return-value)). Text that names an option already in the list selects that option instead of adding a duplicate row ([Return value](#return-value) says how text names an option). Either way, the list scrolls to that row, unless the search hides it. The × on an added row, or the Delete key, removes the entry again. At the `max_selections` cap, or for the text of a disabled option, the field keeps the text and says why it selected nothing — unless that option is already selected, which the field takes as it is.
+- **Add new options** — users enter values that the list lacks, in a field below it.
+  - An added entry comes back in the type of the other options (see [Return value](#return-value)).
+  - Text that names an option in the list selects that option instead of adding a duplicate row. [Return value](#return-value) says how text names an option.
+  - The list scrolls to the added or selected row, unless the search hides it.
+  - The × on an added row, or the Delete key, removes the entry again.
+  - At the `max_selections` cap, and for a disabled option, the field selects nothing, keeps the text, and says why. It accepts the text of an option that is already selected.
 - **Jump to default** — scrolls the first `default` id into view on first render, and again whenever `default` changes; a collapsed group that holds it opens. The list scrolls, never the surrounding page.
 - **Native theming** — pure `--st-*` CSS variables, so light, dark, and custom themes apply automatically. No Bootstrap, no hardcoded palette.
 - **Markdown labels & help** — the Markdown of Streamlit's own widgets (GFM + Streamlit directives like `:red[…]`, badges, `:material/icon:`, `:streamlit:`, emoji), with three exceptions (see [Markdown](#markdown-label--help)).
 - **Keyboard access and ARIA markup** — `role="listbox"`/`option`, named `role="group"` per group header, the listbox named after your `label` (also when it is hidden or collapsed), each option's place in the whole list (`aria-posinset`/`aria-setsize`), and `aria-*` state. With `collapsible_groups=True` the list is a `role="tree"`: each group is a `treeitem` that reports whether it is open (`aria-expanded`; for a search, see [Collapsible groups](#collapsible-groups)), and its options are the `treeitem`s one level below. Arrow keys, Home/End, Enter/Space, `/` and Esc work as listed under [Keyboard](#keyboard). axe-core checks the markup against WCAG 2.1 A and AA in both themes; no screen reader has been tested ([HARNESS.md](https://github.com/LelandGrunt/streamlit-listview/blob/HEAD/HARNESS.md) lists the checks).
-- **Row icons** — `icon_func` puts a Material icon, an emoji or an image in front of each label, with a text that explains it (see [Row icons](#row-icons)).
+- **Row icons** — `icon_func` puts a Material icon, an emoji or an image in front of each label (see [Row icons](#row-icons)). A text can explain the icon.
 - **Large lists** — the browser lays out and paints only the rows near the visible frame, so in the benchmark a list of 100,000 options scrolled at 60 frames per second in Chromium (see [Large lists](#large-lists)).
 - **Returns what you passed in** — select a dict, get that dict back (metadata and all); an entry the user adds comes back in the same type.
 
@@ -155,7 +160,7 @@ def listview(
 | `selection_mode`     | `"single"` (the default) or `"multi"`.                                                                                               |
 | `default`            | Initially selected option id (or list of ids in multi mode); applied at mount only, checked on every call (see [Keying](#keying)).   |
 | `format_func`        | Maps an **option** — the dict, or the scalar itself — to its display label; an explicit dict `label` wins (see [Options](#options)). |
-| `icon_func`          | Maps an **option** to the icon in front of its label: a Material icon, an emoji or an image (see [Row icons](#row-icons)).           |
+| `icon_func`          | Maps an **option** to the icon in front of its label (see [Row icons](#row-icons)).                                                  |
 | `enable_search`      | Adds a search field that live-filters the list by label.                                                                             |
 | `pin_search`         | Keeps the search field in view while the list scrolls; requires `enable_search=True`.                                                |
 | `search_placeholder` | Placeholder text of the search field; `None` (the default) takes it from `texts`, or else shows "Search".                            |
@@ -260,13 +265,13 @@ listview(
 
 Anything else, such as `"table"` or a file that does not exist, raises a `ValueError` that names the option.
 
-- **Only a `Path` reads a file; a string never does.** Icons often come from your data, and a string that could name a file would let that data read files of your server. A relative path starts at the working directory; `Path(__file__).parent / "logo.svg"` finds a file beside your script.
+- **Only a `Path` reads a file; a string never does.** Icons often come from your data. If a string could name a file, that data could read files of your server. A relative path starts at the working directory; `Path(__file__).parent / "logo.svg"` finds a file beside your script.
 - **The text shows as a tooltip, and a screen reader speaks it before the label:** "Table Orders". Without a text, a screen reader skips the icon. A listview with `disabled=True` shows no tooltip.
 - **The labels line up.** Once any option has an icon, every row keeps the space for one. An entry that the user added has no icon.
 - **A Material icon follows the theme, an image does not.** Where an image is hard to see on a dark background, return another one while `st.context.theme.type` is `"dark"`.
 - **A misspelled Material name shows as cut-off letters.** Streamlit publishes no list of the names, so `listview()` cannot check them.
 - **An image file travels to the browser with every payload,** once for all rows that show it. For thousands of different images, return addresses. [Large lists](#large-lists) gives the size that icons add per row.
-- **The user's browser loads an address from its host,** not through your server. Return `https://` addresses if your app runs on `https`: there, a browser requests an `http://` image over `https` too, and [blocks it](https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content) if its host is an IP address.
+- **The user's browser loads an address from its host,** not through your server. Return `https://` addresses if your app runs on `https`. There, a browser requests an `http://` image over `https` too. If the image's host is an IP address, the browser [blocks it](https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content).
 - **`format_func` and `icon_func` do not know of each other.** A `:material/…:` in a label shows as these characters. An emoji in a label shows beside the icon, so move it from `format_func` to `icon_func`.
 
 ### Sorting
@@ -283,7 +288,7 @@ By default (`sort=None`) the list keeps the order you pass, group by group: each
 
 With `collapsible_groups=True` every group header becomes a toggle. `collapsed_groups` (`["GroupA", ...]` or `"all"`) is **initial state, applied per group the first time that group appears while `collapsible_groups=True`**. For the groups your options already contain, that is the mount. A group that arrives later, with options fetched asynchronously or loaded behind a button, gets its initial state on the rerun that first brings it in. Once a group has been seen, the user owns it: a `collapsed_groups` change on a keyed instance does not collapse it again; change the `key` to re-apply it (see [Keying](#keying)). Groups shown only while `collapsible_groups=False` do not count as seen, so enabling `collapsible_groups` later on a keyed instance applies `collapsed_groups` to them at that point.
 
-A double-click on a header opens or closes all groups. The first click toggles its group, and the second gives every other group the same state, also a group that the search hides. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Nothing in the widget shows this, so mention it in `help` when your list has many groups.
+A double-click on a header opens or closes all groups. The first click toggles its group, and the second gives every other group the same state. That includes a group that the search hides. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Nothing in the widget shows this, so mention it in `help` when your list has many groups.
 
 The sharp edge of "per group": with `collapsed_groups="all"`, a **brand-new group that appears after mount starts collapsed**. If you append a group to a live list and want it open, name the groups explicitly instead of using `"all"`. A group that disappears and later comes back still counts as seen, so it returns **open** rather than collapsed a second time.
 
@@ -321,9 +326,11 @@ The add field trims the text, then looks for a row it names in three passes; the
 
 Within a pass, the row higher in the list wins. With the options `{"id": "Paris", "label": "Berlin"}` and `{"id": "other", "label": "Paris"}`, the text `Paris` therefore selects the row that reads Berlin. Text that names no row becomes a new entry.
 
-An added entry is a row of the widget only: `listview()` never adds it to your `options`. It stays in the list after the user deselects it, until the user removes it or the widget loses its state. A move between `st.sidebar` and the main body keeps only the entries still selected. A new `key`, or a parameter change on a widget without one, starts again from your `options` and `default`. To keep an entry, add the returned value to options you store yourself, such as a list in `st.session_state`; from then on its row is that option.
+An added entry is a row of the widget only: `listview()` never adds it to your `options`. It stays in the list after a deselection, until the user removes it or the widget loses its state. A move between `st.sidebar` and the main body keeps only the entries still selected. A new `key`, or a parameter change on a widget without one, starts again from your `options` and `default`.
 
-**The user removes an added entry** with the × on its row, or with Delete or Backspace while the row has the focus. The × shows on every row that is not in your `options`:
+To keep an entry, add the returned value to options you store yourself, such as a list in `st.session_state`. From then on, its row is that option.
+
+**The user removes an added entry** with the × on its row. While the row has the focus, Delete and Backspace remove the entry too. The × shows on every row that is not in your `options`:
 
 - an entry the user typed;
 - an entry that only `default` names, which returns when the widget starts again;
@@ -461,7 +468,7 @@ if texts is None:  # neither English nor German
 
 Three parameters win over `texts` when you pass them: `search_placeholder` over the key of the same name, `ungrouped_label` likewise, and `placeholder` over `no_options`.
 
-The translated `ungrouped_label` is the name of that header everywhere, and a group of your own with that name joins its block. To start with the block collapsed, name the header of the picked language in `collapsed_groups`:
+The translated `ungrouped_label` is the name of that header everywhere. A group of your own with that name joins its block. To start with the block collapsed, name the header of the picked language in `collapsed_groups`:
 
 ```python
 texts = pick_texts(TEXTS, st.context.locale)
@@ -476,7 +483,7 @@ listview(
 )
 ```
 
-If you check your code with a type checker, annotate the table: `TEXTS: dict[str, ListviewTexts] = {...}`. `ListviewTexts`, which the package exports, names the ten keys, so your editor completes them and the type checker reports a misspelled one. A plain `dict[str, str]` works too.
+If you check your code with a type checker, annotate the table: `TEXTS: dict[str, ListviewTexts] = {...}`. The package exports `ListviewTexts`, which names the ten keys. Your editor then completes them, and the type checker reports a misspelled one. A plain `dict[str, str]` works too.
 
 Three names that only a screen reader speaks stay English: "Search" for the search field, "Clear search" for its button, and "Help for" with the label for the help icon.
 
@@ -500,7 +507,7 @@ Tab into the list, then:
 | ↑ / ↓              | Moves the focus to the previous or next row; disabled rows are skipped.                                          |
 | Home / End         | Moves the focus to the first or last row.                                                                        |
 | Enter / Space      | Selects the focused row, or deselects it when it is selected.                                                    |
-| Delete / Backspace | Removes the focused row when it shows a ×, and moves the focus to the row below, else to the one above.          |
+| Delete / Backspace | Removes the focused row when it shows a ×. The focus moves to the row below, else to the one above.              |
 | `/`                | Moves to the search field (with `enable_search=True`).                                                           |
 | Esc                | Clears the search text; with an empty search, clears the selection, and calls `on_change` if that removed a row. |
 | →                  | With `collapsible_groups=True`: opens a closed group; on an open group, moves to the group's first row.          |
@@ -609,7 +616,9 @@ The figures leave out loading the page and its scripts, and the network between 
 
 Firefox before 125 and Safari before 18 lay out and paint every row, so there a large list scrolls and reacts more slowly.
 
-Streamlit sends the whole option list to the browser again on every rerun that changes the listview's parameters and, for a listview with a `key`, its selection. The size grows with the number of options and the length of their ids, labels and group names: the benchmark's 100,000 options took 6.7 MB. An icon adds 28 bytes to its option, and the text of an icon 17 bytes plus its own length: with an icon and the text "Table" on every row, the same options take 11.7 MB. In the demo app, whose 100,000 options make a 6.75 MB message, websocket compression cut it to 0.48 MB on the network, for about 0.1 s more server CPU. Turn it on in your app's `.streamlit/config.toml`:
+Streamlit sends the whole option list to the browser again on every rerun that changes the listview's parameters and, for a listview with a `key`, its selection. The size grows with the number of options and the length of their ids, labels and group names: the benchmark's 100,000 options took 6.7 MB. An icon adds 28 bytes to its option. The text of an icon adds 17 bytes plus its own length. With an icon and the text "Table" on every row, the same options take 11.7 MB.
+
+In the demo app, whose 100,000 options make a 6.75 MB message, websocket compression cut it to 0.48 MB on the network, for about 0.1 s more server CPU. Turn it on in your app's `.streamlit/config.toml`:
 
 ```toml
 [server]

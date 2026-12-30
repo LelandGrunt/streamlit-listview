@@ -138,8 +138,8 @@ def _normalize_locale(locale: str) -> str:
 def _keys_by_locale(texts: Any) -> dict[str, str]:
     """Check a table of locales; map each normalized locale to its key.
 
-    Every dict is checked, not only the one that ``pick_texts`` returns, so a
-    developer with a German browser sees the typo in the French texts.
+    The check covers every dict, not only the one that ``pick_texts`` returns. A
+    developer with a German browser then sees the typo in the French texts.
     """
     if not isinstance(texts, Mapping):
         raise ValueError(
@@ -192,8 +192,9 @@ def pick_texts(texts: Mapping[str, _Texts], locale: str | None) -> _Texts | None
     dict or None
         The dict from ``texts``, not a copy. ``None`` if no key matches or
         ``locale`` is ``None``; ``listview()`` then shows the English texts. An
-        empty dict comes back as it is, so ``{"en": {}}`` tells a user who reads
-        English from a user whose language the table lacks.
+        empty dict comes back as it is. With ``{"en": {}}`` in the table, the
+        result therefore tells a user who reads English from one whose language
+        the table lacks.
 
     Raises
     ------

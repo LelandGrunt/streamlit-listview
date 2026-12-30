@@ -31,9 +31,14 @@ Theme. Every parameter but `args`, `kwargs` and `key` has a control:
 French texts to `texts`. The generated code updates as you change settings.
 
 The **Data source** control in the **Data** section offers five datasets:
-**Built-in cities**, **Python apps**, **Custom** (options you paste), **Empty**,
-and **Large**, a generated dataset of up to 100,000 items in groups of 100. Each
-source brings a label and a help text for the listview. A text that you typed
+
+- **Built-in cities**
+- **Python apps**: apps with the logo of their framework
+- **Custom**: options you paste
+- **Empty**: a list without options
+- **Large**: a generated dataset of up to 100,000 items in groups of 100
+
+Each source brings a label and a help text for the listview. A text that you typed
 stays when you switch the source.
 
 **Python apps** turns on the **Framework logo** preset: each app shows the logo of

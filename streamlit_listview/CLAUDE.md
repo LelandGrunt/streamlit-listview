@@ -50,6 +50,6 @@ These rules extend the root `CLAUDE.md`. The comments in `__init__.py` and `_opt
 
 ## Icons (`icon_func`)
 
-- **Only a `Path` reads a file; a `str` never does.** Icons come from the app's data. A string that could name a file would let that data read files of the server, or make a Windows server contact another machine. `"logo.svg"` therefore raises and names `Path`.
+- **Only a `Path` reads a file; a `str` never does.** Icons come from the app's data. If a string could name a file, that data could read files of the server. It could also make a Windows server contact another machine. `"logo.svg"` therefore raises and names `Path`.
 - **Python alone decides the kind of an icon** (`material`, `text` or `image`) and ships it. The frontend draws by kind and never inspects the value, so the rule exists in one language.
-- **An icon's key is a hash of its content, never its place in the list.** The frontend takes equal keys for equal icons and keeps the rows that show them. With numbers, an app that marks the selected row with a check mark would renumber the icons on a click and render every row again.
+- **An icon's key is a hash of its content, never its place in the list.** The frontend takes equal keys for equal icons and keeps the rows that show them. With numbers, one changed icon would renumber the others, and every row would render again. A check mark on the selected row changes an icon with every click.

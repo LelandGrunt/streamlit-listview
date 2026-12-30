@@ -81,7 +81,7 @@ Every benchmark runs over the same cells:
 | `add_option` | type a new value and press Enter, with one row selected | building the added row, the "already in the list?" lookup | yes | yes, on its own page load |
 | `scroll` | scroll through the list in 60 programmatic steps | frame time with the whole DOM | — | yes |
 
-The frontend tier merges the two reset pairs because it uses no per-iteration hook: every timed body leaves the list ready for its own next iteration. The browser tier measures the halves separately.
+The frontend tier merges the two reset pairs because it uses no per-iteration hook. Every timed body leaves the list ready for its own next iteration. The browser tier measures the halves separately.
 
 ### Design principles
 
@@ -106,8 +106,8 @@ The frontend tier merges the two reset pairs because it uses no per-iteration ho
   | `rerun_*`, `click_select`, `group_collapse_then_expand` | ≥ 500 ms and ≥ 10 samples | 15 | 15 | 15 | 15 |
   | `add_option` | 10, fixed, because each added row stays in the list | 15 | 15 | 15 | 15 |
 
-  A fixed count runs after one warm-up iteration, two for the sub-second scenarios. The open-ended budget warms up for at least 100 ms and 5 iterations. The warm-up does not count as a sample. The bench file sets every budget itself (`SMALL_BUDGET`, `budget`, `cheapBudget`), because tinybench's defaults, 1,000 ms and 64 samples, would run a 5,000-row mount six times as long.
-- **Pairing by name.** `LISTVIEW_BENCH_COMPARE` names the saved JSON of an earlier run. The bench file looks up each benchmark there by cell and scenario, such as `grouped n=50000 mount`, and prints the saved row beside the new one. A subset run therefore compares with a full baseline, and a scenario the baseline lacks prints its own row alone. Results saved with vitest 4 (`--outputJson`) have another format: record them again.
+  A fixed count runs after one warm-up iteration, two for the sub-second scenarios. The open-ended budget warms up for at least 100 ms and 5 iterations. The warm-up does not count as a sample. The bench file sets every budget itself (`SMALL_BUDGET`, `budget`, `cheapBudget`). The defaults of tinybench, 1,000 ms and 64 samples, would run a 5,000-row mount six times as long.
+- **Pairing by name.** `LISTVIEW_BENCH_COMPARE` names the saved JSON of an earlier run. The bench file looks up each benchmark there by cell and scenario, such as `grouped n=50000 mount`. It prints the saved row beside the new one. A subset run therefore compares with a full baseline, and a scenario the baseline lacks prints its own row alone. Results saved with vitest 4 (`--outputJson`) have another format: record them again.
 
 ### Browser tier
 
@@ -247,7 +247,7 @@ git worktree remove --force ../bench-baseline
 
 - **Why copy instead of pointing at the other checkout.** The browser tier always measures the checkout it runs from, and it refuses to run from anywhere else. The frontend tier imports the component relative to the bench file. Copying the benchmark files into the other checkout is the only way to measure its code with these scenarios.
 - **Requirements for the other checkout.** It needs what the benchmark files use. `main` has all of it as of October 2026; much older versions may not.
-  - Frontend tier: vitest 5 (1.2.0 and earlier have vitest 4: run `npm install --no-save vitest@^5.1.2 @vitest/coverage-v8@^5.1.2 @testing-library/jest-dom@^8.0.0` there after `npm ci`), `src/test/makeData.ts`, `Listview` exported from `src/Listview.tsx` with the `data` and `setStateValue` props, the types `Id`, `ListviewData` and `ListviewItem` from `src/types.ts`, and the DOM hooks the scenarios find: `listview-opt-<id>`, `stListviewSearch`, `stListviewNewOption` and the class `listview-group-header--collapsible`, which marks the group header that a click collapses.
+  - Frontend tier: vitest 5, `src/test/makeData.ts`, `Listview` exported from `src/Listview.tsx` with the `data` and `setStateValue` props, the types `Id`, `ListviewData` and `ListviewItem` from `src/types.ts`, and the DOM hooks the scenarios find: `listview-opt-<id>`, `stListviewSearch`, `stListviewNewOption` and the class `listview-group-header--collapsible`, which marks the group header that a click collapses. Versions 1.2.0 and earlier have vitest 4. There, run `npm install --no-save vitest@^5.1.2 @vitest/coverage-v8@^5.1.2 @testing-library/jest-dom@^8.0.0` after `npm ci`.
   - Browser tier: `demo/data.py::make_large_dataset` (which imports `demo/parsing.py`), the `app` and `_servers` fixtures of `e2e/conftest.py` with `e2e/e2e_utils.py::StreamlitRunner`, and the hooks above plus `stListview` and `.listview-body`.
 - **Order.** Run the two sides one after the other, never in parallel, and keep the machine otherwise idle.
 
@@ -445,7 +445,7 @@ Saved frontend baselines stay comparable, because a comparison pairs by name; th
 
 **A new browser scenario.** Add a JavaScript snippet to `e2e/perf/measure.py`, using `window.__bench` helpers such as `until`, `painted`, `byId` and `settled`, and call it from `run_cell`. A snippet that reports `settled_ms` calls `watchLongTasks()` before its action and passes the watcher to `settled()`. The record key you write becomes the scenario name. `report.py` includes every numeric field at the top level of a record and one level inside a dict; it skips booleans and the metadata keys in `META`. A new metadata field therefore goes into `META` too, or the report reads it as a measurement.
 
-**A new size or shape.** Extend `SIZES` / `SHAPES` in both `src/bench/fixtures.ts` and `e2e/perf/cells.py`, and adjust the sample budgets for anything larger than 100,000 rows. A size above 100,000 also needs a sixth digit in both dataset generators, since `item-100000` would sort before `item-99999`. Both tiers pair results by size and shape, so saved baselines stay comparable. For a new shape, build its rows in `makeLargeDataset` and in `cells.shape_rows`, pin both to the same literals in `fixtures.test.ts` and `e2e/perf/test_cells.py`, and say whether it has groups in `isGrouped` and `Cell.grouped`. The browser tier repeats the grouping rule in `app_bench.py` (`grouped = shape != "ungrouped"`) and takes the scenario's row ids and search text from the grouped rows in `measure.py::cell_ids`; check both, and the shape lists in the `--perf-shapes` help text in `e2e/perf/conftest.py` and in `app_bench.py`'s docstring.
+**A new size or shape.** Extend `SIZES` / `SHAPES` in both `src/bench/fixtures.ts` and `e2e/perf/cells.py`, and adjust the sample budgets for anything larger than 100,000 rows. A size above 100,000 also needs a sixth digit in both dataset generators, since `item-100000` would sort before `item-99999`. Both tiers pair results by size and shape, so saved baselines stay comparable. For a new shape, build its rows in `makeLargeDataset` and in `cells.shape_rows`. Pin both to the same literals in `fixtures.test.ts` and `e2e/perf/test_cells.py`. Say whether it has groups in `isGrouped` and `Cell.grouped`. The browser tier repeats the grouping rule in `app_bench.py` (`grouped = shape != "ungrouped"`) and takes the scenario's row ids and search text from the grouped rows in `measure.py::cell_ids`; check both, and the shape lists in the `--perf-shapes` help text in `e2e/perf/conftest.py` and in `app_bench.py`'s docstring.
 
 **After any change to the benchmark code**, run the quick checks:
 
