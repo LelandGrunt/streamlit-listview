@@ -32,6 +32,12 @@ _MEDIA_TYPES = {
     ".ico": "image/x-icon",
 }
 
+# The name of an image file, alone or in front of an address's query or fragment.
+_IMAGE_NAME = re.compile(
+    rf"(.*(?:{'|'.join(map(re.escape, _MEDIA_TYPES))}))(?:[?#].*)?",
+    re.IGNORECASE | re.DOTALL,
+)
+
 _SVG_NAMESPACE = b"http://www.w3.org/2000/svg"
 
 _VALID_ICONS = (
@@ -129,17 +135,20 @@ def _icon_for(source: str | Path) -> dict[str, str]:
     material = _MATERIAL_ICON.fullmatch(source)
     if material:
         return {"kind": "material", "value": material[1]}
-    lowered = source.lower()
-    if lowered.startswith(_ADDRESS_PREFIXES):
+    if source.lower().startswith(_ADDRESS_PREFIXES):
         return {"kind": "image", "value": source}
+    # An address the browser would not load, such as "ftp://…", or one with a
+    # space in front. It is no file name, so the hint about Path would mislead.
+    is_address = "://" in source
     # A string never reads a file. It often comes from the app's data, which
     # could then read the server's files, or name a share on another machine.
-    if lowered.endswith(tuple(_MEDIA_TYPES)):
+    image_name = _IMAGE_NAME.fullmatch(source.strip())
+    if image_name and not is_address:
         raise ValueError(
             f"a str never reads a file, got {source!r}. For an image file, return "
-            f"Path({source!r})"
+            f"Path({image_name[1]!r})"
         )
-    if source.isascii():
+    if is_address or source.isascii():
         raise ValueError(f"{_VALID_ICONS}, not {source!r}")
     return {"kind": "text", "value": source}
 

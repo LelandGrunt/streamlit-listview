@@ -7,8 +7,10 @@ An environment with Streamlit before 1.66 skips it, because the helper needs
 
 import enum
 import importlib
+import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -362,6 +364,15 @@ def test_a_listview_under_another_element_class_is_found(monkeypatch):
     found = [FutureElement(element) for element in at.get("bidi_component")]
     monkeypatch.setattr(at, "get", lambda element_type: found)
     assert testing.get_listview(at, "tables").label == "**Tables**"
+
+
+def test_the_readme_example_of_the_row_icons_runs_as_printed():
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text("utf-8")
+    blocks = re.findall(r"```python\n(.*?)```", readme, flags=re.DOTALL)
+    example = next(block for block in blocks if "ICONS = {" in block)
+    script = f"from streamlit_listview import listview\n{example}"
+    at = AppTest.from_string(script, default_timeout=60).run()
+    assert [error.message for error in at.exception] == []
 
 
 def test_options_carry_their_icons():

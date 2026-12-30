@@ -93,7 +93,8 @@ Each message names the option, as the messages for `format_func` do.
 - `icon_func` is neither callable nor `None`.
 - `icon_func` raises.
 - It returns another type, or a tuple that does not hold two values.
-- It returns an ASCII string that is not in the table, such as `"table"`, `":apple:"`, or `"logo.svg"`. The message lists the accepted forms. For a string that ends like an image file, it says to wrap the string in `Path`.
+- It returns an ASCII string that is not in the table, such as `"table"`, `":apple:"`, or `"logo.svg"`. The message lists the accepted forms. For a string that ends like an image file, also before a query such as `?v=1`, it says to wrap the file name in `Path`.
+- It returns an address other than `http://` and `https://`, such as `"ftp://…"`, or one with a space in front.
 - The file does not exist, cannot be read, or has another ending.
 
 `listview()` does not know the names of all Material icons, because Streamlit has no public list. A misspelled name shows as cut-off letters. An address that does not load shows an empty space.

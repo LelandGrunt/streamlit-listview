@@ -155,7 +155,7 @@ def listview(
 | `selection_mode`     | `"single"` (the default) or `"multi"`.                                                                                               |
 | `default`            | Initially selected option id (or list of ids in multi mode); applied at mount only, checked on every call (see [Keying](#keying)).   |
 | `format_func`        | Maps an **option** — the dict, or the scalar itself — to its display label; an explicit dict `label` wins (see [Options](#options)). |
-| `icon_func`          | Maps an **option** to the icon in front of its label: a Material icon, an emoji or an image (see [Options](#options)).               |
+| `icon_func`          | Maps an **option** to the icon in front of its label: a Material icon, an emoji or an image (see [Row icons](#row-icons)).           |
 | `enable_search`      | Adds a search field that live-filters the list by label.                                                                             |
 | `pin_search`         | Keeps the search field in view while the list scrolls; requires `enable_search=True`.                                                |
 | `search_placeholder` | Placeholder text of the search field; `None` (the default) takes it from `texts`, or else shows "Search".                            |
@@ -228,12 +228,10 @@ Two things to know about which options reach it:
 `icon_func` puts an icon in front of the label, so users recognize an entry before they read it. It receives the option as passed, as `format_func` does, but it runs for every option, also for one with its own `label`:
 
 ```python
-from pathlib import Path
-
 ICONS = {
     "Table": ":material/table:",
     "View": "👓",
-    "App": Path("gradio-logo.svg"),
+    "App": "https://raw.githubusercontent.com/LelandGrunt/streamlit-listview/HEAD/assets/logo/listview-mark.svg",
 }
 
 listview(
@@ -267,7 +265,8 @@ Anything else, such as `"table"` or a file that does not exist, raises a `ValueE
 - **The labels line up.** Once any option has an icon, every row keeps the space for one. An entry that the user added has no icon.
 - **A Material icon follows the theme, an image does not.** Where an image is hard to see on a dark background, return another one while `st.context.theme.type` is `"dark"`.
 - **A misspelled Material name shows as cut-off letters.** Streamlit publishes no list of the names, so `listview()` cannot check them.
-- **An image file travels to the browser with every payload,** once for all rows that show it. For thousands of different images, return addresses. The user's browser loads an address from its host, not through your server.
+- **An image file travels to the browser with every payload,** once for all rows that show it. For thousands of different images, return addresses. [Large lists](#large-lists) gives the size that icons add per row.
+- **The user's browser loads an address from its host,** not through your server. Return `https://` addresses if your app runs on `https`: there, a browser requests an `http://` image over `https` too, and [blocks it](https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content) if its host is an IP address.
 - **`format_func` and `icon_func` do not know of each other.** A `:material/…:` in a label shows as these characters. An emoji in a label shows beside the icon, so move it from `format_func` to `icon_func`.
 
 ### Sorting
@@ -610,7 +609,7 @@ The figures leave out loading the page and its scripts, and the network between 
 
 Firefox before 125 and Safari before 18 lay out and paint every row, so there a large list scrolls and reacts more slowly.
 
-Streamlit sends the whole option list to the browser again on every rerun that changes the listview's parameters and, for a listview with a `key`, its selection. The size grows with the number of options and the length of their ids, labels and group names: the benchmark's 100,000 options took 6.7 MB. In the demo app, whose 100,000 options make a 6.75 MB message, websocket compression cut it to 0.48 MB on the network, for about 0.1 s more server CPU. Turn it on in your app's `.streamlit/config.toml`:
+Streamlit sends the whole option list to the browser again on every rerun that changes the listview's parameters and, for a listview with a `key`, its selection. The size grows with the number of options and the length of their ids, labels and group names: the benchmark's 100,000 options took 6.7 MB. An icon adds 28 bytes to its option, and the text of an icon 17 bytes plus its own length: with an icon and the text "Table" on every row, the same options take 11.7 MB. In the demo app, whose 100,000 options make a 6.75 MB message, websocket compression cut it to 0.48 MB on the network, for about 0.1 s more server CPU. Turn it on in your app's `.streamlit/config.toml`:
 
 ```toml
 [server]
