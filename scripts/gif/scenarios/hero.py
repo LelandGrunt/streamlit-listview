@@ -8,9 +8,10 @@ from stage import Scenario, Stage
 
 
 def page(take: str) -> None:
-    # Imported here, not at the top: importing the package declares the
-    # component, which works only inside a Streamlit server, and generate.py
-    # imports this catalogue in a plain process.
+    # Imported here by convention; a top-level import works too. Never call
+    # listview() while the module loads: the first call declares the component,
+    # which works only inside a Streamlit runtime, and generate.py imports this
+    # catalogue in a plain process.
     from streamlit_listview import listview
 
     listview(
