@@ -36,6 +36,7 @@ A selectable, scrollable **list widget** for Streamlit — with grouping, search
 - **Native theming** — pure `--st-*` CSS variables, so light, dark, and custom themes apply automatically. No Bootstrap, no hardcoded palette.
 - **Markdown labels & help** — the Markdown of Streamlit's own widgets (GFM + Streamlit directives like `:red[…]`, badges, `:material/icon:`, `:streamlit:`, emoji), with three exceptions (see [Markdown](#markdown-label--help)).
 - **Keyboard access and ARIA markup** — `role="listbox"`/`option`, named `role="group"` per group header, the listbox named after your `label` (also when it is hidden or collapsed), each option's place in the whole list (`aria-posinset`/`aria-setsize`), and `aria-*` state. With `collapsible_groups=True` the list is a `role="tree"`: each group is a `treeitem` that reports whether it is open (`aria-expanded`; for a search, see [Collapsible groups](#collapsible-groups)), and its options are the `treeitem`s one level below. Arrow keys, Home/End, Enter/Space, `/` and Esc work as listed under [Keyboard](#keyboard). axe-core checks the markup against WCAG 2.1 A and AA in both themes; no screen reader has been tested ([HARNESS.md](https://github.com/LelandGrunt/streamlit-listview/blob/HEAD/HARNESS.md) lists the checks).
+- **Row icons** — `icon_func` puts a Material icon, an emoji or an image in front of each label, with a text that explains it (see [Row icons](#row-icons)).
 - **Large lists** — the browser lays out and paints only the rows near the visible frame, so in the benchmark a list of 100,000 options scrolled at 60 frames per second in Chromium (see [Large lists](#large-lists)).
 - **Returns what you passed in** — select a dict, get that dict back (metadata and all); an entry the user adds comes back in the same type.
 
@@ -191,7 +192,7 @@ Every invalid argument raises `ValueError` before the widget renders, a wrong ty
   - `label` (optional display text). When it is missing, `None` or NaN, `format_func(option)` supplies the label, or `str(id)` when `format_func` is `None` (the default). `df.to_dict("records")` yields `None` or NaN for a NULL cell.
   - `group` (optional `str`). Options sharing a `group` render under one header. Once any option has a `group`, the options without one render last, under the `ungrouped_label` header. A group named like that header shares their block; set another `ungrouped_label`, such as `"N/A"`, to keep the two apart.
   - `disabled` (optional `bool`; visible but not selectable)
-  - any **extra fields** (e.g. a `payload`) are never rendered directly, and come back untouched in the selection result — handy for attaching your own metadata to an option. `format_func` *can* read them to build the displayed label (see below).
+  - any **extra fields** (e.g. a `payload`) are never rendered directly, and come back untouched in the selection result — handy for attaching your own metadata to an option. `format_func` and `icon_func` *can* read them to build the label and to pick the icon (see below).
 
 An empty `options` with `accept_new_options=False` leaves nothing to select: the widget is disabled and shows `placeholder`, by default "No options to select".
 
@@ -210,9 +211,9 @@ listview(
         {"id": 1, "text": "Orders", "type": "Table"},
         {"id": 2, "text": "OrdersView", "type": "View"},
     ],
-    format_func=lambda o: f"{o['text']}{'' if o['type'] == 'Table' else ' 👓'}",
+    format_func=lambda o: o["text"],
 )
-# rows read "Orders" and "OrdersView 👓"
+# rows read "Orders" and "OrdersView"
 ```
 
 Two things to know about which options reach it:
@@ -221,6 +222,53 @@ Two things to know about which options reach it:
 - Scalar options arrive as themselves, so one formatter has to handle both shapes if your data mixes them: `option["id"] if isinstance(option, dict) else option`.
 
 `format_func=None` (the default) means *no* formatter: the label is `str(id)`. Don't pass `str` to get that — `str` would receive the option and render a dict repr. The option you get is your own object, not a copy; treat it as read-only.
+
+#### Row icons
+
+`icon_func` puts an icon in front of the label, so users recognize an entry before they read it. It receives the option as passed, as `format_func` does, but it runs for every option, also for one with its own `label`:
+
+```python
+from pathlib import Path
+
+ICONS = {
+    "Table": ":material/table:",
+    "View": "👓",
+    "App": Path("gradio-logo.svg"),
+}
+
+listview(
+    "Objects",
+    options=[
+        {"id": 1, "text": "Orders", "type": "Table"},
+        {"id": 2, "text": "OrdersView", "type": "View"},
+        {"id": 3, "text": "Sales app", "type": "App"},
+        {"id": 4, "text": "Notes", "type": "Text"},
+    ],
+    format_func=lambda o: o["text"],
+    icon_func=lambda o: (ICONS.get(o["type"]), o["type"]),
+)
+# "Notes" shows no icon, because ICONS holds none for "Text"
+```
+
+| `icon_func` returns         | The row shows                                                              |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `":material/table:"`        | the Material icon, in the color of the row's text                          |
+| `"👓"`                       | the emoji or symbol                                                        |
+| `Path("logo.svg")`          | the image file: `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico` |
+| `"https://…"`, `"http://…"` | the image at this address                                                  |
+| `"data:image/…"`            | the image in the string                                                    |
+| `None`, `""` or NaN         | no icon                                                                    |
+| a tuple `(icon, text)`      | any icon from above, with a text that explains it                          |
+
+Anything else, such as `"table"` or a file that does not exist, raises a `ValueError` that names the option.
+
+- **Only a `Path` reads a file; a string never does.** Icons often come from your data, and a string that could name a file would let that data read files of your server. A relative path starts at the working directory; `Path(__file__).parent / "logo.svg"` finds a file beside your script.
+- **The text shows as a tooltip, and a screen reader speaks it before the label:** "Table Orders". Without a text, a screen reader skips the icon. A listview with `disabled=True` shows no tooltip.
+- **The labels line up.** Once any option has an icon, every row keeps the space for one. An entry that the user added has no icon.
+- **A Material icon follows the theme, an image does not.** Where an image is hard to see on a dark background, return another one while `st.context.theme.type` is `"dark"`.
+- **A misspelled Material name shows as cut-off letters.** Streamlit publishes no list of the names, so `listview()` cannot check them.
+- **An image file travels to the browser with every payload,** once for all rows that show it. For thousands of different images, return addresses. The user's browser loads an address from its host, not through your server.
+- **`format_func` and `icon_func` do not know of each other.** A `:material/…:` in a label shows as these characters. An emoji in a label shows beside the icon, so move it from `format_func` to `icon_func`.
 
 ### Sorting
 
@@ -442,7 +490,7 @@ Three names that only a screen reader speaks stay English: "Search" for the sear
 
 > **Note:** Three Streamlit features are not supported. LaTeX/KaTeX (`$…$`) and the `rainbow` and `primary` colors (`:rainbow[…]`, `:primary-badge[…]` and the like) render as literal text. There is no `unsafe_allow_html`: raw HTML stays escaped.
 
-Only `label` and `help` render Markdown. Option labels, the labels `format_func` returns, group names, `ungrouped_label` and the entries of `texts` render as plain text: the label `**Apple**` shows its asterisks.
+Only `label` and `help` render Markdown. Option labels, the labels `format_func` returns, group names, `ungrouped_label` and the entries of `texts` render as plain text: the label `**Apple**` shows its asterisks. To show a Material icon in a row, use `icon_func` (see [Row icons](#row-icons)).
 
 ### Keyboard
 
