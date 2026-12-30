@@ -31,6 +31,7 @@ export function makeData(overrides: Partial<ListviewData> = {}): ListviewData {
       { id: "c", label: "Carrot", group: "Veg" },
       { id: "d", label: "Disabled", group: "Veg", disabled: true },
     ],
+    icons: {},
     selection_mode: "single",
     default_ids: [],
     state_selection: null,

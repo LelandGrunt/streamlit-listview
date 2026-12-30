@@ -113,6 +113,7 @@ def listview(
     selection_mode="single",          # "single" | "multi"
     default=None,                     # option id, or list of ids (multi)
     format_func=None,                 # maps an option -> display label
+    icon_func=None,                   # maps an option -> icon in front of the label
     enable_search=False,
     pin_search=False,                 # sticky search field; requires enable_search=True
     search_placeholder=None,          # None = "Search", or the text from texts
@@ -153,6 +154,7 @@ def listview(
 | `selection_mode`     | `"single"` (the default) or `"multi"`.                                                                                               |
 | `default`            | Initially selected option id (or list of ids in multi mode); applied at mount only, checked on every call (see [Keying](#keying)).   |
 | `format_func`        | Maps an **option** — the dict, or the scalar itself — to its display label; an explicit dict `label` wins (see [Options](#options)). |
+| `icon_func`          | Maps an **option** to the icon in front of its label: a Material icon, an emoji or an image (see [Options](#options)).               |
 | `enable_search`      | Adds a search field that live-filters the list by label.                                                                             |
 | `pin_search`         | Keeps the search field in view while the list scrolls; requires `enable_search=True`.                                                |
 | `search_placeholder` | Placeholder text of the search field; `None` (the default) takes it from `texts`, or else shows "Search".                            |
@@ -524,7 +526,7 @@ assert at.markdown[0].value == "Selected: Orders"
 | Attribute | Value |
 | --- | --- |
 | `key`, `label`, `disabled`, `selection_mode`, `max_selections`, `accept_new_options` | the listview's parameters |
-| `options` | a list of `Option(id, label, group, disabled)`, in the order `sort` gave them |
+| `options` | a list of `Option(id, label, group, disabled, icon, icon_text)`, in the order `sort` gave them; `icon` is the string `icon_func` returned, or the `data:` string of its image file |
 | `selection` | the ids stored for the listview, read on each access |
 
 `set_selection(ids)` takes one id, a list or a tuple of ids, or `None` to clear the selection. `run()` then reruns the app. Ids match options as rows do, so `"7"` selects the int option `7`. `selection` holds ids, while your app gets what `listview()` returns, such as the whole dict of a dict option.

@@ -591,6 +591,12 @@ def test_non_callable_format_func_raises(listview_mod):
         call(mod, format_func="nope")
 
 
+def test_non_callable_icon_func_raises(listview_mod):
+    mod, _fake = listview_mod
+    with pytest.raises(ValueError, match="icon_func must be callable or None."):
+        call(mod, icon_func={"a": "👓"})
+
+
 def test_none_format_func_accepted(listview_mod):
     # None is the default and the sentinel for "no formatter", so the callable
     # check must let it through the way the on_change check does.
@@ -1304,6 +1310,36 @@ def test_an_exception_from_the_callback_propagates(listview_mod):
         fake.last["on_selection_change"]()
 
 
+def test_icon_func_ships_icons_that_follow_the_sort(listview_mod):
+    mod, fake = listview_mod
+    options = [{"id": 2, "label": "Zed", "type": "V"}, {"id": 1, "type": "T"}]
+    seen = []
+
+    def icon_func(option):
+        seen.append(option)
+        return ("👓", "View") if option["type"] == "V" else None
+
+    call(mod, options=options, icon_func=icon_func, sort="items")
+    data = fake.last["data"]
+    [key] = data["icons"]
+    assert data["icons"][key] == {"kind": "text", "value": "👓"}
+    assert data["items"] == [
+        {"id": 1, "label": "1"},
+        {"id": 2, "label": "Zed", "icon": key, "icon_text": "View"},
+    ]
+    # Each option once and as passed, one with its own label included.
+    assert len(seen) == 2
+    assert all(a is b for a, b in zip(seen, options, strict=True))
+    assert options[0] == {"id": 2, "label": "Zed", "type": "V"}
+
+
+def test_without_icon_func_the_payload_holds_no_icon(listview_mod):
+    mod, fake = listview_mod
+    call(mod, options=[{"id": "a", "icon": "mine"}])
+    assert fake.last["data"]["icons"] == {}
+    assert fake.last["data"]["items"] == [{"id": "a", "label": "a"}]
+
+
 def test_data_payload_has_exact_listview_data_keys(listview_mod):
     mod, fake = listview_mod
     call(mod)
@@ -1311,6 +1347,7 @@ def test_data_payload_has_exact_listview_data_keys(listview_mod):
         "label",
         "help",
         "items",
+        "icons",
         "selection_mode",
         "default_ids",
         "state_selection",

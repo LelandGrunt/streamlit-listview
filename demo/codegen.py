@@ -15,11 +15,21 @@ import dataset
 from streamlit_listview import listview
 
 # Parameters the generated call does NOT render as a value literal: the two
-# positional args, the two callables emitted as raw identifiers above the call
-# (format_func / on_change), on_change's args/kwargs plumbing (not exposed by the
-# demo), and `key` (always emitted). Everything else is a value-kwarg.
+# positional args, the callables emitted as raw identifiers above the call
+# (format_func / icon_func / on_change), on_change's args/kwargs plumbing (not
+# exposed by the demo), and `key` (always emitted). Everything else is a
+# value-kwarg.
 _NOT_VALUE_KWARGS = frozenset(
-    {"label", "options", "format_func", "on_change", "args", "kwargs", "key"}
+    {
+        "label",
+        "options",
+        "format_func",
+        "icon_func",
+        "on_change",
+        "args",
+        "kwargs",
+        "key",
+    }
 )
 
 # Defaults read straight off listview()'s signature. A kwarg is emitted only when

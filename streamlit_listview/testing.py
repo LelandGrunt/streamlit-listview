@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 import streamlit
 
 from . import _COMPONENT_NAME
+from ._icons import icon_source
 from ._options import _id_key, _validate_id
 
 _MIN_STREAMLIT = (1, 66)
@@ -58,16 +59,23 @@ class _Payload(TypedDict):
     max_selections: int | None
     accept_new_options: bool
     items: list[dict[str, Any]]
+    icons: dict[str, dict[str, str]]
 
 
 @dataclass(frozen=True)
 class Option:
-    """One option of a listview, as the listview ships it to the browser."""
+    """One option of a listview, as the listview ships it to the browser.
+
+    ``icon`` is the string that ``icon_func`` returned; for a ``Path`` it is the
+    ``data:`` string of the image file. ``icon_text`` is the icon's text.
+    """
 
     id: str | int
     label: str
     group: str | None
     disabled: bool
+    icon: str | None = None
+    icon_text: str | None = None
 
 
 class ListviewElement:
@@ -217,12 +225,15 @@ class ListviewElement:
 
 def _options_of(payload: _Payload) -> list[Option]:
     """The payload's items as Options."""
+    sources = {key: icon_source(icon) for key, icon in payload["icons"].items()}
     return [
         Option(
             id=item["id"],
             label=item["label"],
             group=item.get("group"),
             disabled=item.get("disabled", False),
+            icon=sources.get(item.get("icon")),
+            icon_text=item.get("icon_text"),
         )
         for item in payload["items"]
     ]

@@ -3,10 +3,12 @@ from __future__ import annotations
 import reprlib
 import threading
 from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
 from typing import Any, Literal, TypeGuard
 
 import streamlit as st
 
+from ._icons import add_icons
 from ._options import (
     NewOptionKind,
     _id_key,
@@ -252,14 +254,17 @@ def _validate_groups_and_order(*, sort: Any, collapsed_groups: Any) -> None:
 
 
 def _validate_callables(
-    *, format_func: Any, on_change: Any, args: Any, kwargs: Any
+    *, format_func: Any, icon_func: Any, on_change: Any, args: Any, kwargs: Any
 ) -> None:
-    """Validate the two callables and the arguments of ``on_change``.
+    """Validate the callables and the arguments of ``on_change``.
 
     Raises ValueError.
     """
     if format_func is not None and not callable(format_func):
         raise ValueError("format_func must be callable or None.")
+
+    if icon_func is not None and not callable(icon_func):
+        raise ValueError("icon_func must be callable or None.")
 
     if on_change is not None and not callable(on_change):
         raise ValueError("on_change must be callable or None.")
@@ -464,6 +469,8 @@ def listview(
     selection_mode: Literal["single", "multi"] = "single",
     default: Any | list[Any] | None = None,
     format_func: Callable[[Any], str] | None = None,
+    icon_func: Callable[[Any], str | Path | tuple[str | Path | None, str | None] | None]
+    | None = None,
     enable_search: bool = False,
     pin_search: bool = False,
     search_placeholder: str | None = None,
@@ -569,6 +576,33 @@ def listview(
         The function has no effect on the return value. It receives your own
         object, not a copy, so treat the option as read-only. If it raises,
         ``listview()`` raises ``ValueError`` and names the option.
+
+    icon_func : callable or None
+        A function that returns the icon in front of an option's label. It
+        receives the option as passed, as ``format_func`` does, and runs for
+        every option, also for one with its own ``"label"``. It returns one of
+        the following:
+
+        - A Material icon, such as ``":material/table:"``. It takes the color
+          of the row's text. A misspelled name shows as cut-off letters.
+        - An emoji or another symbol, such as ``"👓"``.
+        - A ``pathlib.Path`` to an image file that ends in ``.svg``, ``.png``,
+          ``.jpg``, ``.jpeg``, ``.gif``, ``.webp`` or ``.ico``. A relative path
+          starts at the working directory. Only a ``Path`` reads a file; a
+          ``str`` never does.
+        - The address of an image (``"https://..."`` or ``"http://..."``), which
+          the user's browser loads, or a ``"data:image/..."`` string.
+        - ``None``, ``""`` or NaN for no icon.
+        - A tuple ``(icon, text)``: any icon from above and a text that explains
+          it. The text shows as a tooltip, and a screen reader speaks it before
+          the label. Without a text, a screen reader skips the icon.
+
+        Once any option has an icon, every row keeps the space for one, so the
+        labels line up. An entry that the user added has no icon. If this is
+        ``None`` (default), the list shows no icons.
+
+        Anything else, such as ``"table"`` or a file that does not exist, raises
+        ``ValueError`` and names the option, as does an error in the function.
 
     enable_search : bool
         Whether a search field filters the rows. The list keeps the rows whose
@@ -791,8 +825,9 @@ def listview(
     Raises
     ------
     ValueError
-        If an argument is invalid, a wrong type included; if ``format_func``
-        raises for an option; or if ``st.session_state[key]`` holds a value
+        If an argument is invalid, a wrong type included; if ``format_func`` or
+        ``icon_func`` raises for an option; if ``icon_func`` returns an invalid
+        icon; or if ``st.session_state[key]`` holds a value
         that is not the state of a listview.
 
     Examples
@@ -907,7 +942,11 @@ def listview(
     )
     _validate_groups_and_order(sort=sort, collapsed_groups=collapsed_groups)
     _validate_callables(
-        format_func=format_func, on_change=on_change, args=args, kwargs=kwargs
+        format_func=format_func,
+        icon_func=icon_func,
+        on_change=on_change,
+        args=args,
+        kwargs=kwargs,
     )
 
     # Resolved before the sort: a group named like the header joins its block,
@@ -916,6 +955,7 @@ def listview(
     ungrouped_label = resolve_text(texts, "ungrouped_label", ungrouped_label)
 
     items, id_to_original = normalize_options(options, format_func)
+    icons = add_icons(items, id_to_original.values(), icon_func)
     items = sort_items(items, sort, sort_ascending, ungrouped_label)
 
     # The type a new entry comes back as (see new_option_kind). None when adding
@@ -945,6 +985,7 @@ def listview(
         "label": label,
         "help": help,
         "items": items,
+        "icons": icons,
         "selection_mode": selection_mode,
         "default_ids": default_ids,
         "state_selection": _persisted_selection(key),

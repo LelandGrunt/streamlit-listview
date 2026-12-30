@@ -13,6 +13,16 @@ export interface ListviewItem {
   label: string; // display text; format_func already applied server-side
   group?: string;
   disabled?: boolean;
+  icon?: string; // the key of the row's icon in `ListviewData.icons`
+  icon_text?: string; // what the icon means: its tooltip and accessible name
+}
+
+/** How the browser draws an icon. Python decides it (`_icons.py`). */
+export type IconKind = "material" | "text" | "image";
+
+export interface ListviewIcon {
+  kind: IconKind;
+  value: string; // the Material icon's name, the text, or the image's address
 }
 
 export type SelectionMode = "single" | "multi";
@@ -44,6 +54,7 @@ export interface ListviewData {
   label: string;
   help: string | null;
   items: ListviewItem[];
+  icons: Record<string, ListviewIcon>; // each distinct icon once, by a hash of its content; {} without icon_func
   selection_mode: SelectionMode;
   default_ids: Id[]; // initial-render selection display (A) + jump-to-default scroll (C); source of truth is the V2 default= state, never written back
   state_selection: Id[] | null; // the persisted st.session_state selection (keyed instances; null when absent) — re-seeds a remount that kept the Python-side widget state, e.g. a sidebar/main move

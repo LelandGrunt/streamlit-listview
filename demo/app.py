@@ -160,6 +160,7 @@ SIGNATURE = """def listview(
     selection_mode: Literal["single", "multi"] = "single",
     default: Any | list[Any] | None = None,
     format_func: Callable[[Any], str] | None = None,
+    icon_func: Callable[[Any], str | Path | tuple[str | Path | None, str | None] | None] | None = None,
     enable_search: bool = False,
     pin_search: bool = False,
     search_placeholder: str | None = None,
@@ -217,6 +218,12 @@ PARAMS = [
         "Type": "Callable[[Any], str] | None",
         "Default": "None",
         "Description": "Maps an option (the dict, or the scalar itself) -> display label. Only consulted for options without a usable label; None labels by str(id).",
+    },
+    {
+        "Parameter": "icon_func",
+        "Type": "Callable[[Any], str | Path | tuple[str | Path | None, str | None] | None] | None",
+        "Default": "None",
+        "Description": "Maps an option to the icon in front of its label: ':material/table:', an emoji, a pathlib.Path to an image file, an image address, or None. A tuple (icon, text) adds a tooltip that a screen reader speaks too.",
     },
     {
         "Parameter": "enable_search",

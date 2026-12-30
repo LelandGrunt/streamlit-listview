@@ -1,6 +1,8 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import type {
+  IconKind,
   Id,
+  ListviewIcon,
   ListviewItem,
   SelectionMode,
   LabelVisibility,
@@ -35,6 +37,17 @@ describe("types wire format", () => {
     >();
   });
 
+  it("an item names its icon by key, and icons holds each one once", () => {
+    expectTypeOf<ListviewItem["icon"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<ListviewItem["icon_text"]>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<IconKind>().toEqualTypeOf<"material" | "text" | "image">();
+    expectTypeOf<ListviewData["icons"]>().toEqualTypeOf<
+      Record<string, ListviewIcon>
+    >();
+  });
+
   it("SelectionMode / LabelVisibility are the documented literals", () => {
     expectTypeOf<SelectionMode>().toEqualTypeOf<"single" | "multi">();
     expectTypeOf<LabelVisibility>().toEqualTypeOf<
@@ -54,6 +67,7 @@ describe("types wire format", () => {
       label: "Fruit",
       help: null,
       items: [{ id: "a", label: "Apple" }],
+      icons: {},
       selection_mode: "single",
       default_ids: [],
       state_selection: null,
@@ -97,6 +111,7 @@ describe("types wire format", () => {
         "enable_search",
         "height",
         "help",
+        "icons",
         "item_height",
         "items",
         "label",

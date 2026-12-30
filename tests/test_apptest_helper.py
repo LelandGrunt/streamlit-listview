@@ -67,6 +67,13 @@ def _other_component_app():
     other(key="other")
 
 
+def _icons_app():
+    from streamlit_listview import listview
+
+    icons = {"orders": (":material/table:", "Table"), "view": "👓"}
+    listview("Icons", ["orders", "view", "notes"], icon_func=icons.get, key="icons")
+
+
 def _run(**params):
     return AppTest.from_function(_app, args=(params,), default_timeout=60).run()
 
@@ -355,3 +362,12 @@ def test_a_listview_under_another_element_class_is_found(monkeypatch):
     found = [FutureElement(element) for element in at.get("bidi_component")]
     monkeypatch.setattr(at, "get", lambda element_type: found)
     assert testing.get_listview(at, "tables").label == "**Tables**"
+
+
+def test_options_carry_their_icons():
+    at = AppTest.from_function(_icons_app, default_timeout=60).run()
+    assert testing.get_listview(at, "icons").options == [
+        testing.Option("orders", "orders", None, False, ":material/table:", "Table"),
+        testing.Option("view", "view", None, False, "👓"),
+        testing.Option("notes", "notes", None, False),
+    ]
