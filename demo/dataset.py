@@ -50,6 +50,7 @@ class DataSource:
     - ``empty_caption``: render_demo points at the placeholder text.
     - ``snippet_comprehension``: codegen emits the generating comprehension
       instead of option literals.
+    - ``icon_preset``: the icon_func preset that comes and goes with the source.
     """
 
     resolve: Callable[[dict[str, Any]], tuple[Any, ...]]
@@ -59,6 +60,7 @@ class DataSource:
     timed: bool = False
     empty_caption: bool = False
     snippet_comprehension: bool = False
+    icon_preset: str | None = None
 
 
 # Source name -> DataSource, in the order the Data section's segmented control
@@ -70,6 +72,10 @@ DATA_SOURCES = {
     "Built-in cities": DataSource(
         resolve=lambda cfg: _derived(data.CITIES),
         builtin=True,
+    ),
+    "Python apps": DataSource(
+        resolve=lambda cfg: _derived(data.APPS),
+        icon_preset="Framework logo",
     ),
     "Custom": DataSource(
         resolve=lambda cfg: _derived(parse_options_text(cfg["options_text"])),

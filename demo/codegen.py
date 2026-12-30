@@ -167,16 +167,20 @@ def _large_options_block(n):
 def _callables(config):
     """The definitions above the call, and the kwargs that name them."""
     defs = []  # function-definition blocks placed above the call
-    head_kwargs = []  # raw-identifier kwargs: format_func, on_change
+    head_kwargs = []  # raw-identifier kwargs: format_func, icon_func, on_change
 
-    func = data.FORMAT_PRESETS.get(config.get("format_preset"))
-    if func is not None:
+    for kwarg, func in (
+        ("format_func", data.FORMAT_PRESETS.get(config.get("format_preset"))),
+        ("icon_func", data.ICON_PRESETS.get(config.get("icon_preset"))),
+    ):
+        if func is None:
+            continue
         # The preset's own source is the whole definition — that is a constraint
         # on the presets, not a convenience: only this one def is emitted, so a
         # preset that called a shared helper would NameError in the snippet the
         # user copies out. See the note in demo/data.py.
         defs.append(inspect.getsource(func).rstrip())
-        head_kwargs.append(("format_func", func.__name__))
+        head_kwargs.append((kwarg, func.__name__))
 
     if config.get("on_change"):
         # Illustrative callback for the snippet; the live demo's own callback also

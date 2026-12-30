@@ -8,6 +8,8 @@ from e2e.demo.test_demo_default import DEFAULT_SELECTBOX, pick_default
 # The Formatting section's preset picker: the one st.selectbox whose label
 # mentions "Label formatting".
 PRESET_SELECTBOX = '[data-testid="stSelectbox"]:has-text("Label formatting")'
+# The picker for icon_func below it.
+ICON_SELECTBOX = '[data-testid="stSelectbox"]:has-text("Row icons")'
 INERT_WARNING = "has no effect here"
 
 
@@ -121,3 +123,54 @@ def test_loading_the_example_with_basic_open_drops_the_stale_default(page: Page)
     ).click()
     expect(default_input).to_have_value("")
     expect(page.get_by_text("Nothing selected yet.")).to_be_visible(timeout=10000)
+
+
+def test_python_apps_show_the_logos(page: Page):
+    """The source brings its own icon preset and takes it away again."""
+    # The logos come from GitHub; a drawn square keeps the test off the network.
+    page.route(
+        "https://raw.githubusercontent.com/**",
+        lambda route: route.fulfill(
+            content_type="image/svg+xml",
+            body='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">'
+            '<rect width="8" height="8" fill="teal"/></svg>',
+        ),
+    )
+    listview = page.get_by_test_id("stListview").first
+    code = page.get_by_test_id("stCode").filter(has_text='key="demo_listview"')
+    notice = page.get_by_text("Shiny is a trademark of Posit Software")
+    page.get_by_role("radio", name="Data", exact=True).click()
+
+    page.get_by_role("radio", name="Python apps", exact=True).click()
+    expect(listview.get_by_role("option").first).to_have_accessible_name(
+        "Dash Sales dashboard", timeout=10000
+    )
+    expect(code).to_contain_text("icon_func=icon_framework")
+    expect(notice).to_be_visible()
+
+    page.get_by_role("radio", name="Built-in cities", exact=True).click()
+    expect(listview.get_by_test_id("stListviewOption-berlin")).to_have_accessible_name(
+        "Berlin", timeout=10000
+    )
+    expect(code).not_to_contain_text("icon_func")
+    expect(notice).to_have_count(0)
+
+
+def test_another_source_keeps_an_icon_preset_that_the_user_chose(page: Page):
+    listview = page.get_by_test_id("stListview").first
+    page.get_by_role("radio", name="Formatting", exact=True).click()
+    page.locator(f'{ICON_SELECTBOX} [role="combobox"]').click()
+    page.get_by_test_id("stSelectboxVirtualDropdown").get_by_role(
+        "option", name="Material icon", exact=True
+    ).click()
+    expect(listview.get_by_test_id("stListviewOptionIcon-berlin")).to_have_text(
+        "location_on", timeout=10000
+    )
+
+    pick_preset(page, "UPPERCASE")
+    page.get_by_role("button", name="Load an example without labels").click()
+
+    expect(listview.get_by_test_id("stListviewOption-orders")).to_have_accessible_name(
+        "Table ORDERS", timeout=10000
+    )
+    expect(page.locator(f"{ICON_SELECTBOX} input")).to_have_value("Material icon")

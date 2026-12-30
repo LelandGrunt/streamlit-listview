@@ -3,6 +3,7 @@
 import ast
 import json
 import math
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,6 +19,8 @@ import dataset
 import parsing
 import themes
 import translations
+from streamlit_listview._icons import add_icons
+from streamlit_listview._options import normalize_options
 from streamlit_listview._texts import ENGLISH_TEXTS, validate_texts
 
 
@@ -95,6 +98,38 @@ def test_format_presets_take_an_option():
     assert upper({"id": "apple"}) == "APPLE"
     # the preset used by codegen must be named exactly `fmt_upper`
     assert upper.__name__ == "fmt_upper"
+
+
+def test_each_app_shows_the_logo_of_its_framework():
+    items, originals = normalize_options(data.APPS, None)
+    icons = add_icons(items, originals.values(), data.icon_framework)
+    assert [i["icon_text"] for i in items] == [a["framework"] for a in data.APPS]
+    assert len(icons) == 6
+    # A commit, not a branch: a file that moves there cannot break the demo.
+    pinned = r"https://raw\.githubusercontent\.com/[\w-]+/[\w-]+/[0-9a-f]{40}/.+"
+    assert all(re.fullmatch(pinned, icon["value"]) for icon in icons.values())
+
+
+def test_icon_presets_take_any_option():
+    odd = {"id": 1, "type": [], "framework": {}}
+    for func in data.ICON_PRESETS.values():
+        for option in ["berlin", 7, {"id": 1}, odd]:
+            func(option)
+    assert data.icon_material("berlin") == ":material/location_on:"
+    assert data.icon_material({"id": 1, "type": "Table"}) == (
+        ":material/table:",
+        "Table",
+    )
+    assert data.icon_material({"id": 1, "type": "View"}) == (
+        ":material/visibility:",
+        "View",
+    )
+    assert data.icon_framework({"id": 1, "framework": "Django"}) is None
+
+
+def test_a_source_names_an_icon_preset_that_exists():
+    presets = {s.icon_preset for s in dataset.DATA_SOURCES.values()} - {None}
+    assert presets == {"Framework logo"} <= set(data.ICON_PRESETS)
 
 
 def test_every_format_preset_handles_a_dict_option():
@@ -371,6 +406,7 @@ _BASE_CFG = {
     "sort": None,
     "sort_ascending": True,
     "format_preset": None,
+    "icon_preset": None,
     "on_change": False,
 }
 _OPTS = [{"id": "berlin", "label": "Berlin", "group": "Germany"}]
@@ -556,6 +592,30 @@ def test_every_emitted_preset_runs_standalone(preset_name):
     # own namespace — no import from demo.data involved.
     assert emitted("berlin") == func("berlin")
     assert emitted({"id": "berlin"}) == func({"id": "berlin"})
+
+
+@pytest.mark.parametrize("preset_name", list(data.ICON_PRESETS))
+def test_every_emitted_icon_preset_runs_standalone(preset_name):
+    """An icon preset calls no helper either, for the same reason."""
+    code = codegen.build_snippet(
+        _cfg(icon_preset=preset_name), _OPTS, builtin_dataset=False
+    )
+    func = data.ICON_PRESETS[preset_name]
+    assert f"    icon_func={func.__name__},\n" in code
+    namespace = {}
+    for node in ast.parse(code).body:
+        if isinstance(node, ast.FunctionDef):
+            source = ast.get_source_segment(code, node)
+            assert source is not None
+            exec(source, namespace)
+    emitted = namespace[func.__name__]
+    for option in ("berlin", data.APPS[0]):
+        assert emitted(option) == func(option)
+
+
+def test_snippet_without_an_icon_preset_holds_no_icon_func():
+    code = codegen.build_snippet(_cfg(), _OPTS, builtin_dataset=False)
+    assert "icon_func" not in code
 
 
 def test_snippet_on_change_emits_callback():
@@ -1007,7 +1067,13 @@ def test_data_sources_registry_keys_and_traits():
     # The registry is the one dispatch: its key order IS the segmented control's
     # choice order, and the traits carry what consumers used to decide by
     # comparing names.
-    assert list(dataset.DATA_SOURCES) == ["Built-in cities", "Custom", "Empty", "Large"]
+    assert list(dataset.DATA_SOURCES) == [
+        "Built-in cities",
+        "Python apps",
+        "Custom",
+        "Empty",
+        "Large",
+    ]
     builtin = {name for name, s in dataset.DATA_SOURCES.items() if s.builtin}
     assert builtin == {"Built-in cities"}
     large = dataset.DATA_SOURCES["Large"]

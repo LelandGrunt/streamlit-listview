@@ -25,14 +25,31 @@ The **Demo** tab is a live playground. Its **Configuration** panel groups the
 parameters into ten sections, which a row of pills switches between: Basic,
 Data, Appearance, Layout, Behavior, Search, Groups, Sorting, Formatting and
 Theme. Every parameter but `args`, `kwargs` and `key` has a control:
-`format_func` offers five presets, and `on_change` shows a toast and counts the
-changes. The **Language of the texts** control in the **Behavior** section passes
+`format_func` offers five presets, `icon_func` two (**Material icon** and
+**Framework logo**), and `on_change` shows a toast and counts the changes. The **Language of the texts** control in the **Behavior** section passes
 German or French texts to `texts`. The generated code updates as you change
 settings.
 
-The **Data source** control in the **Data** section offers four datasets:
-**Built-in cities**, **Custom** (options you paste), **Empty**, and **Large**, a
-generated dataset of up to 100,000 items in groups of 100.
+The **Data source** control in the **Data** section offers five datasets:
+**Built-in cities**, **Python apps**, **Custom** (options you paste), **Empty**,
+and **Large**, a generated dataset of up to 100,000 items in groups of 100.
+
+**Python apps** turns on the **Framework logo** preset: each app shows the logo of
+its framework. The user's browser loads the logos from GitHub, each at a fixed
+commit:
+
+| Framework | Repository | File |
+| --------- | ---------- | ---- |
+| Dash | [`plotly/dash`](https://github.com/plotly/dash) | `dash/favicon.ico` |
+| FastHTML | [`AnswerDotAI/fasthtml`](https://github.com/AnswerDotAI/fasthtml) | `ship/favicon.ico` |
+| Flask | [`pallets/flask`](https://github.com/pallets/flask) | `docs/_static/flask-icon.svg` |
+| Gradio | [`gradio-app/gradio`](https://github.com/gradio-app/gradio) | `js/_website/src/lib/assets/brand-assets/gradio-logo.svg` |
+| NiceGUI | [`zauberzeug/nicegui`](https://github.com/zauberzeug/nicegui) | `nicegui/static/favicon.ico` |
+| Shiny | [`rstudio/hex-stickers`](https://github.com/rstudio/hex-stickers) | `SVG/shiny.svg` |
+
+The logos stand for their projects, and no project endorses this demo. Shiny is a
+trademark of Posit Software, PBC, all rights reserved, and may be registered in
+the United States Patent and Trademark Office and in other countries.
 
 The Large dataset shows the listview's cost at scale. The listview creates
 every row, but the browser lays out and paints only the rows near the visible

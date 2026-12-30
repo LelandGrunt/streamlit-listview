@@ -13,6 +13,7 @@ These rules extend the root `CLAUDE.md`. `demo/README.md` describes the playgrou
 ## Presets and generated code
 
 - **Each preset in `data.py` inlines its own dict unwrap.** `codegen` emits only `inspect.getsource(func)`, so a preset that calls a shared helper would raise `NameError` in the snippet a user copies out. That is no license to copy the label precedence rule into the demo; it lives in `streamlit_listview/_options.py` only.
+- **The framework logos are addresses fixed to a commit,** never files of the demo. The snippet must run alone, and a `Path` would fail in the app of the person who copies it. A branch in place of the commit would break the logo once its repository moves the file.
 - **The demo spots an inert preset by counting the calls `listview` makes through `data.FormatProbe`,** never by inspecting the options. A preset is inert when every option carries its own label, so nothing on screen changes.
 - **`build_snippet` omits an empty text field, never an empty `default`.** An empty placeholder, help or search placeholder stands for the parameter's default, as in the live call's `cfg[...] or ...`; the empty string as `default` is an id. `tests/test_demo.py` runs the generated code and compares its first value with the configured default.
 - **`translations.py` holds the example texts** for the Behavior section's language control. A test compares its keys with `ENGLISH_TEXTS`, so a new text of the listview needs its German and French here.

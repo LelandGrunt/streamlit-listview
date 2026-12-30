@@ -108,6 +108,7 @@ DEFAULT_CONFIG = {
     "sort": None,
     "sort_ascending": True,
     "format_preset": None,
+    "icon_preset": None,
     "on_change": False,
 }
 
@@ -423,6 +424,22 @@ def _insert_custom_example(text):
     st.session_state["cfg_options_text"] = text
 
 
+def _select_source(name):
+    """Switch Data to the source ``name``, and the icons with it.
+
+    A source can bring its own icon preset, which leaves with it. A preset that
+    the user chose stays. Dropping the picker's key makes it show the new value
+    when it next renders.
+    """
+    cfg = st.session_state["demo_config"]
+    own = dataset.DATA_SOURCES[cfg["data_source"]].icon_preset
+    cfg["data_source"] = name
+    new = dataset.DATA_SOURCES[name].icon_preset
+    if new is not None or cfg["icon_preset"] == own:
+        cfg["icon_preset"] = new
+    st.session_state.pop("cfg_icon_preset", None)
+
+
 def _load_label_free_example():
     """Switch Data to Custom with the label-less rows (button callback).
 
@@ -430,9 +447,8 @@ def _load_label_free_example():
     off-screen, so it writes the persisted cfg values resolve_dataset reads
     rather than relying on the Data widgets to carry them over.
     """
-    cfg = st.session_state["demo_config"]
-    cfg["data_source"] = "Custom"
-    cfg["options_text"] = CUSTOM_EXAMPLE_FIELDS
+    _select_source("Custom")
+    st.session_state["demo_config"]["options_text"] = CUSTOM_EXAMPLE_FIELDS
     # Drop both Data widgets' own state so each re-seeds from cfg when it next
     # renders. Assigning the keys instead does not work: the source control
     # seeds from default=cfg[...] (Streamlit warns about a widget given both),
@@ -476,10 +492,12 @@ def render_data(cfg):
         default=cfg["data_source"],
         required=True,
         help=(
-            "Built-in city dataset, your own pasted options, an empty list "
-            "to see the placeholder, or a large generated dataset to feel "
-            "render performance."
+            "Built-in city dataset, apps with the logo of their Python "
+            "framework, your own pasted options, an empty list to see the "
+            "placeholder, or a large generated dataset to feel render "
+            "performance."
         ),
+        on_change=lambda: _select_source(st.session_state["cfg_data_source"]),
         key="cfg_data_source",
     )
     source = dataset.DATA_SOURCES[cfg["data_source"]]
@@ -972,6 +990,24 @@ def render_formatting(cfg, ids, groups):
     )
     # Whether the chosen preset changes anything is only known once listview
     # has run, so render_demo reports an inert preset next to the live widget.
+
+    icon_names = list(data.ICON_PRESETS)
+    prior = st.session_state.get("cfg_icon_preset", cfg["icon_preset"])
+    st.session_state["cfg_icon_preset"] = prior if prior in icon_names else None
+    cfg["icon_preset"] = st.selectbox(
+        "Row icons (icon_func)",
+        icon_names,
+        index=None,
+        placeholder="— none —",
+        help=(
+            "Show an icon in front of each label. `icon_func` receives the "
+            "**whole option**, as `format_func` does, and returns a Material "
+            "icon, an emoji or an image, alone or with a text for the tooltip. "
+            "**Framework logo** shows the logos on the data source "
+            "**Python apps**."
+        ),
+        key="cfg_icon_preset",
+    )
     cfg["on_change"] = st.toggle(
         "Change callback (on_change)",
         cfg["on_change"],
@@ -1107,6 +1143,8 @@ def _render_listview(options, fmt_probe, widget_key):
             selection_mode=cfg["selection_mode"],
             default=cfg["default"],
             format_func=fmt_probe,
+            # .get: None is "no icons", and so is a name no longer in the presets.
+            icon_func=data.ICON_PRESETS.get(cfg["icon_preset"]),
             enable_search=cfg["enable_search"],
             pin_search=cfg["pin_search"],
             search_placeholder=cfg["search_placeholder"] or None,
@@ -1158,6 +1196,9 @@ def _render_notes(source, options, fmt_probe, large_build_ms):
             ),
             key="demo_load_label_free_example",
         )
+
+    if cfg["icon_preset"] == "Framework logo":
+        st.caption(data.LOGO_NOTICE)
 
     if source.empty_caption:
         st.caption(

@@ -1,4 +1,4 @@
-"""Built-in demo dataset + format_func presets/probe + on_change callback factory."""
+"""Demo datasets, format_func and icon_func presets, on_change callback factory."""
 
 from parsing import group_names
 
@@ -40,6 +40,23 @@ CITIES = [
     {"id": "sydney", "label": "Sydney", "group": "Australia"},
     {"id": "melbourne", "label": "Melbourne", "group": "Australia"},
     {"id": "brisbane", "label": "Brisbane", "group": "Australia", "disabled": True},
+]
+
+# Web apps and the Python framework behind each one. The "Python apps" source
+# shows them with the logo of that framework.
+APPS = [
+    {"id": "sales_dashboard", "label": "Sales dashboard", "framework": "Dash"},
+    {"id": "image_classifier", "label": "Image classifier", "framework": "Gradio"},
+    {"id": "invoice_service", "label": "Invoice service", "framework": "Flask"},
+    {"id": "trial_explorer", "label": "Clinical trial explorer", "framework": "Shiny"},
+    {"id": "team_wiki", "label": "Team wiki", "framework": "FastHTML"},
+    {"id": "robot_control", "label": "Robot control", "framework": "NiceGUI"},
+    {"id": "energy_monitor", "label": "Energy monitor", "framework": "Dash"},
+    {"id": "speech_to_text", "label": "Speech to text", "framework": "Gradio"},
+    {"id": "webhook_receiver", "label": "Webhook receiver", "framework": "Flask"},
+    {"id": "survey_analysis", "label": "Survey analysis", "framework": "Shiny"},
+    {"id": "link_shortener", "label": "Link shortener", "framework": "FastHTML"},
+    {"id": "lab_monitor", "label": "Lab monitor", "framework": "NiceGUI"},
 ]
 
 # Ordered, de-duplicated group names of the built-in dataset. The demo derives
@@ -136,6 +153,56 @@ FORMAT_PRESETS = {
     "Truncate (10)": fmt_truncate,
     "Type badge (custom field)": fmt_type_badge,
 }
+
+
+# icon_func presets. codegen emits their source too, so each one is as
+# self-contained as a format_func preset, and it takes whatever the user pasted.
+
+
+def icon_material(option):
+    kind = option.get("type") if isinstance(option, dict) else None
+    if kind == "Table":
+        return ":material/table:", "Table"
+    if kind == "View":
+        return ":material/visibility:", "View"
+    return ":material/location_on:"
+
+
+def icon_framework(option):
+    # Fixed to a commit, so a file that moves in its repository stays reachable.
+    logos = {
+        "Dash": "plotly/dash/b6eca6851dea93a16f3b2e5c499729b7c3ad582c/dash/favicon.ico",
+        "FastHTML": "AnswerDotAI/fasthtml/6d6de36d343a1e64aad7f14ba632e5f34786c369"
+        "/ship/favicon.ico",
+        "Flask": "pallets/flask/85cc71046475f9cb3efd17d496356795961249f9"
+        "/docs/_static/flask-icon.svg",
+        "Gradio": "gradio-app/gradio/554c6a9cdebf42b91e940989430f099267ae045e"
+        "/js/_website/src/lib/assets/brand-assets/gradio-logo.svg",
+        "NiceGUI": "zauberzeug/nicegui/f1e8e63495a57982fce5d966636959e447137bae"
+        "/nicegui/static/favicon.ico",
+        "Shiny": "rstudio/hex-stickers/69528093ef59f541e5a4798dbcb00e60267e8870"
+        "/SVG/shiny.svg",
+    }
+    framework = option.get("framework") if isinstance(option, dict) else None
+    if not isinstance(framework, str) or framework not in logos:
+        return None
+    return f"https://raw.githubusercontent.com/{logos[framework]}", framework
+
+
+# Names and keys follow the rules of FORMAT_PRESETS above; the empty picker is
+# icon_func=None.
+ICON_PRESETS = {
+    "Material icon": icon_material,
+    "Framework logo": icon_framework,
+}
+
+# Shown below the listview while it shows the logos.
+LOGO_NOTICE = (
+    "The logos stand for their projects, and no project endorses this demo. "
+    "Shiny is a trademark of Posit Software, PBC, all rights reserved, and may be "
+    "registered in the United States Patent and Trademark Office and in other "
+    "countries."
+)
 
 
 class FormatProbe:
