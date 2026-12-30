@@ -161,17 +161,23 @@ items: [{id: 3, label: "Sales app", icon: "9f2c…", icon_text: "App"}]
 | `frontend/src/types.ts` | the wire format |
 | `frontend/src/components/ListItem.tsx`, `listview.css` | draw the icon |
 | `frontend/src/Listview.tsx` and the components down to the row | pass the icon to the row and keep the space for it |
-| `demo/app.py`, `demo/data.py`, `demo/codegen.py` | a picker for `icon_func` beside the one for `format_func` |
+| `demo/app.py`, `demo/data.py`, `demo/dataset.py`, `demo/codegen.py` | a picker for `icon_func` beside the one for `format_func`, and the data source *Python apps* |
 
 The paths of the first six rows start at `streamlit_listview/`. `normalize_options` stays as it is: the icons are a separate pass over its result, before `sort_items`.
 
-The demo offers one preset with Material icons and one with images. Both show on the built-in cities, and each preset stands alone in the generated code, so its images are `data:` strings.
+The demo offers one preset with Material icons and one with logos:
+
+- **The logos** are those of Dash, Gradio, Flask, Shiny, and FastHTML, as the user asked.
+- **A new data source, *Python apps*,** lists ten small apps, such as "Sales dashboard" and "Image classifier". The logo in front of each shows the framework it is built with, and the name of the framework is the icon's text. A list of the frameworks themselves would only repeat each label as an icon.
+- **The choice of *Python apps* turns the logos on,** and the choice of another source turns them off again.
+- **The logos are addresses.** They point at the files in the projects' own GitHub repositories, each fixed to one commit. Each preset must stand alone in the generated code; two of the logos are too large to stand in it as `data:` strings (8 and 15 KB), and a `Path` would fail in an app that lacks the file. So the browser of a visitor loads the logos from GitHub, and this repository holds no copy of them.
+- **A caption names the owners.** It says that the logos stand for their projects and that no project endorses the demo, and it carries the trademark notice that Posit prescribes for Shiny.
 
 These documents describe the feature:
 
 - `README.md`: the feature list, the signature, the parameter table, *Options*, *Markdown*, and *Testing with AppTest*. Its `format_func` example adds 👓 to views; that part moves to an `icon_func` example;
 - the docstring of `listview()`;
-- `demo/README.md`;
+- `demo/README.md` and `demo/CLAUDE.md`;
 - `CHANGELOG.md`, under *Unreleased*;
 - the `CLAUDE.md` files of the wrapper and the frontend, for the rules that a later change could break: only a `Path` reads a file, images are backgrounds, and a key comes from the content of its icon.
 
@@ -186,12 +192,11 @@ These documents describe the feature:
 
 ## Size
 
-The change takes 700 to 1,000 lines, tests and documents included. Claude needs about 1 to 1.5 hours for it.
+The change takes 800 to 1,100 lines, tests and documents included. Claude needs about 1 to 1.5 hours for it.
 
 ## Left to the builder
 
 - How the icon reaches the row, and how the image source reaches the stylesheet.
 - The exact gap between icon and label.
 - The wording of the error messages.
-- The icons in the demo.
 - The names of the new functions, classes, test ids, and tests.
