@@ -122,9 +122,8 @@ python-platform = "all"
 # Check against CI's Python (CI_PYTHON in scripts/push_gate.py; a test keeps the
 # two equal), on every machine. Without it, ty takes the floor of
 # requires-python, 3.11, but reads the packages that uv.lock pins for the
-# environment's Python, such as numpy 2.5 on 3.12 and later, which no
-# Python 3.11 can install. UV_PYTHON, which CI and the push gate set, overrides
-# it.
+# environment's Python, such as a numpy that needs 3.12 or later. UV_PYTHON,
+# which CI and the push gate set, overrides it.
 python-version = "3.12"
 
 [tool.ty.rules]
