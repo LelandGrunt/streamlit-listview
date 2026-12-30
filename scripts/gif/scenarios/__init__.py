@@ -13,6 +13,7 @@ from scenarios import (
     add_options,
     dark,
     hero,
+    icons,
     jump_to_default,
     keyboard,
     large_list,
@@ -40,5 +41,6 @@ SCENARIOS: dict[str, Scenario] = {
         dark.SCENARIO,
         sidebar.SCENARIO,
         limits.SCENARIO,
+        icons.SCENARIO,
     )
 }

@@ -33,6 +33,7 @@ TEST_ONLY = [
     "dark",
     "sidebar",
     "limits",
+    "icons",
 ]
 SCENARIO_DIR = ROOT / "scripts" / "gif" / "scenarios"
 

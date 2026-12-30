@@ -1,10 +1,10 @@
 # The hero GIF, the tour and the visual comparison
 
-These scripts record the widget in eleven scenarios as PNG frames, so that two recordings show what a change did to the widget's look. One scenario, the hero, also builds a GIF. One more script records the tour of the demo app that opens the top-level `README.md`.
+These scripts record the widget in twelve scenarios as PNG frames, so that two recordings show what a change did to the widget's look. One scenario, the hero, also builds a GIF. One more script records the tour of the demo app that opens the top-level `README.md`.
 
 ## Parts
 
-- **`scenarios/`**: the catalog. Each scenario module defines one `SCENARIO`: the Streamlit page it renders, the steps that drive it, and its takes. One gallery scenario, `hero`, writes a GIF to `assets/`; ten test scenarios only record frames. `_cities.py` holds the city list that several scenarios share. The catalog puts `demo/` on `sys.path`: `large-list` and `jump-to-default` build their options with `demo/data.py`'s `make_large_dataset`, and `themes` reads `demo/themes.py` and the demo's theme files, so a change to the demo can change these recordings.
+- **`scenarios/`**: the catalog. Each scenario module defines one `SCENARIO`: the Streamlit page it renders, the steps that drive it, and its takes. One gallery scenario, `hero`, writes a GIF to `assets/`; eleven test scenarios only record frames. `_cities.py` holds the city list that several scenarios share. The catalog puts `demo/` on `sys.path`: `large-list` and `jump-to-default` build their options with `demo/data.py`'s `make_large_dataset`, and `themes` reads `demo/themes.py` and the demo's theme files, so a change to the demo can change these recordings.
 - **`stage.py`**: `Take`, `Scenario`, and the `Stage` helper the steps use. It holds locators for the widget's parts, `rerun()` and `settle()` to wait for a state instead of a fixed time, `snap()` to take a frame, `press()`, which shows a key badge with `badge=True` (`badge(None)` removes it), `scroll_list()` and `park_pointer()`. A remount can replace the listview's host, or leave the page without a listview for about one frame after the script run ends. `settle()` therefore looks the listview up on every frame and counts the quiet frames of the host it finds. One timeout covers the fonts, the lookup and the quiet frames. `opt(id)` finds a row through Playwright's test-id lookup, which takes an id with quotes, backslashes or line breaks. `e2e/test_gif_settle.py` checks both in Chromium.
 - **`app.py`**: the one capture page. It renders the scenario and the take that `LISTVIEW_GIF_SCENARIO` and `LISTVIEW_GIF_TAKE` name (by default `hero` and its first take), hides Streamlit's header, toolbar, main menu and footer, limits the page to 640 px, and ends every run with a hidden run counter that `rerun()` waits on. Its CSS finds Streamlit's parts by `stHeader`, `stToolbar`, `#MainMenu`, `footer`, `.block-container` and `stElementContainer`.
 - **`capture.py`**: plays one take in Chromium (a 720 × 840 viewport at device scale factor 2) and screenshots the listview's box plus 12 px on each side, and the take's `clip_top` above it. Before the first step it waits for the run counter and the listview, not for a row, so a take may start with an empty list or with every group collapsed. `e2e/test_gif_capture.py` checks this against a Streamlit server.
@@ -28,6 +28,7 @@ These scripts record the widget in eleven scenarios as PNG frames, so that two r
 | `dark` | `hero` and `markdown` under the dark base theme | recording only |
 | `sidebar` | the listview in `st.sidebar` | recording only |
 | `limits` | selection cap, disabled rows and widget, empty list, label visibility | recording only |
+| `icons` | row icons: Material icons, emoji, an image and rows without an icon | recording only |
 
 ## Regenerate the hero GIF
 
