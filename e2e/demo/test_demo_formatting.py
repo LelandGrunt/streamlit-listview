@@ -138,7 +138,7 @@ def test_python_apps_show_the_logos(page: Page):
     )
     listview = page.get_by_test_id("stListview").first
     code = page.get_by_test_id("stCode").filter(has_text='key="demo_listview"')
-    notice = page.get_by_text("Shiny is a trademark of Posit Software")
+    notice = page.get_by_text("no project endorses this demo")
     page.get_by_role("radio", name="Data", exact=True).click()
 
     page.get_by_role("radio", name="Python apps", exact=True).click()

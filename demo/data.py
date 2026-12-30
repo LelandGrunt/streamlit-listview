@@ -49,14 +49,12 @@ APPS = [
     {"id": "sales_dashboard", "label": "Sales dashboard", "framework": "Dash"},
     {"id": "image_classifier", "label": "Image classifier", "framework": "Gradio"},
     {"id": "invoice_service", "label": "Invoice service", "framework": "Flask"},
-    {"id": "trial_explorer", "label": "Clinical trial explorer", "framework": "Shiny"},
     {"id": "team_wiki", "label": "Team wiki", "framework": "FastHTML"},
     {"id": "robot_control", "label": "Robot control", "framework": "NiceGUI"},
     {"id": "budget_planner", "label": "Budget planner", "framework": "Streamlit"},
     {"id": "energy_monitor", "label": "Energy monitor", "framework": "Dash"},
     {"id": "speech_to_text", "label": "Speech to text", "framework": "Gradio"},
     {"id": "webhook_receiver", "label": "Webhook receiver", "framework": "Flask"},
-    {"id": "survey_analysis", "label": "Survey analysis", "framework": "Shiny"},
     {"id": "link_shortener", "label": "Link shortener", "framework": "FastHTML"},
     {"id": "lab_monitor", "label": "Lab monitor", "framework": "NiceGUI"},
 ]
@@ -182,8 +180,6 @@ def icon_framework(option):
         "/js/_website/src/lib/assets/brand-assets/gradio-logo.svg",
         "NiceGUI": "zauberzeug/nicegui/f1e8e63495a57982fce5d966636959e447137bae"
         "/nicegui/static/favicon.ico",
-        "Shiny": "rstudio/hex-stickers/69528093ef59f541e5a4798dbcb00e60267e8870"
-        "/SVG/shiny.svg",
         "Streamlit": "streamlit/streamlit/fe53c389674725a9ed491f5d9cc6354e9b6c1e1e"
         "/frontend/lib/src/assets/img/streamlit-logo/streamlit-mark-color.svg",
     }
@@ -201,12 +197,7 @@ ICON_PRESETS = {
 }
 
 # Shown below the listview while it shows the logos.
-LOGO_NOTICE = (
-    "The logos stand for their projects, and no project endorses this demo. "
-    "Shiny is a trademark of Posit Software, PBC, all rights reserved, and may be "
-    "registered in the United States Patent and Trademark Office and in other "
-    "countries."
-)
+LOGO_NOTICE = "The logos stand for their projects, and no project endorses this demo."
 
 
 class FormatProbe:

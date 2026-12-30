@@ -104,7 +104,7 @@ def test_each_app_shows_the_logo_of_its_framework():
     items, originals = normalize_options(data.APPS, None)
     icons = add_icons(items, originals.values(), data.icon_framework)
     assert [i["icon_text"] for i in items] == [a["framework"] for a in data.APPS]
-    assert len(icons) == 7
+    assert len(icons) == 6
     # A commit, not a branch: a file that moves there cannot break the demo.
     pinned = r"https://raw\.githubusercontent\.com/[\w-]+/[\w-]+/[0-9a-f]{40}/.+"
     assert all(re.fullmatch(pinned, icon["value"]) for icon in icons.values())

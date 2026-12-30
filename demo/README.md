@@ -47,12 +47,9 @@ commit:
 | Flask | [`pallets/flask`](https://github.com/pallets/flask) | `docs/_static/flask-icon.svg` |
 | Gradio | [`gradio-app/gradio`](https://github.com/gradio-app/gradio) | `js/_website/src/lib/assets/brand-assets/gradio-logo.svg` |
 | NiceGUI | [`zauberzeug/nicegui`](https://github.com/zauberzeug/nicegui) | `nicegui/static/favicon.ico` |
-| Shiny | [`rstudio/hex-stickers`](https://github.com/rstudio/hex-stickers) | `SVG/shiny.svg` |
 | Streamlit | [`streamlit/streamlit`](https://github.com/streamlit/streamlit) | `frontend/lib/src/assets/img/streamlit-logo/streamlit-mark-color.svg` |
 
-The logos stand for their projects, and no project endorses this demo. Shiny is a
-trademark of Posit Software, PBC, all rights reserved, and may be registered in
-the United States Patent and Trademark Office and in other countries.
+The logos stand for their projects, and no project endorses this demo.
 
 The Large dataset shows the listview's cost at scale. The listview creates
 every row, but the browser lays out and paints only the rows near the visible
