@@ -69,6 +69,7 @@ describe("types wire format", () => {
       placeholder: null,
       texts: {
         add_option: "Add option",
+        remove_option: "Remove (Delete key)",
         select_all: "Select all",
         deselect_all: "Deselect all",
         whole_number_hint: "Enter a whole number",

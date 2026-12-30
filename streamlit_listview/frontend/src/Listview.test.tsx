@@ -1933,6 +1933,7 @@ describe("accept_new_options", () => {
 describe("texts", () => {
   const GERMAN: ListviewTexts = {
     add_option: "Option hinzufügen",
+    remove_option: "Entfernen (Entf-Taste)",
     select_all: "Alles auswählen",
     deselect_all: "Auswahl aufheben",
     whole_number_hint: "Nur ganze Zahlen eingeben",
@@ -4412,5 +4413,326 @@ describe("a click in the frame's empty space", () => {
     );
     fireEvent.click(bodyOf(container));
     expect(document.activeElement).not.toBe(screen.getByRole("listbox"));
+  });
+});
+
+describe("removing an added entry", () => {
+  function setup(overrides: Partial<ListviewData> = {}) {
+    const setStateValue = vi.fn();
+    const dataFor = (more: Partial<ListviewData> = {}) =>
+      baseData({
+        accept_new_options: true,
+        selection_mode: "multi",
+        ...overrides,
+        ...more,
+      });
+    const view = render(
+      <Listview data={dataFor()} setStateValue={setStateValue} />,
+    );
+    /** A Streamlit rerun with other parameters. */
+    const rerun = (more: Partial<ListviewData>) =>
+      view.rerender(
+        <Listview data={dataFor(more)} setStateValue={setStateValue} />,
+      );
+    return { ...view, setStateValue, rerun };
+  }
+  function add(text: string) {
+    const field = screen.getByTestId("stListviewNewOption");
+    fireEvent.change(field, { target: { value: text } });
+    fireEvent.keyDown(field, { key: "Enter" });
+  }
+  const listbox = () => screen.getByRole("listbox");
+  /** Keys on the list. End focuses the last row, the newest added entry. */
+  function press(...keys: string[]) {
+    for (const key of keys) {
+      fireEvent.keyDown(listbox(), { key });
+    }
+  }
+  const row = (id: string) => screen.queryByTestId(`stListviewOption-${id}`);
+
+  it("removes a selected entry and deselects it once", () => {
+    const { setStateValue } = setup();
+    add("Manog");
+    press("End", "Delete");
+    expect(row("Manog")).toBeNull();
+    expect(setStateValue.mock.calls).toEqual([
+      ["selection", ["Manog"]],
+      ["selection", []],
+    ]);
+  });
+
+  it("keeps the rest of the selection in order", () => {
+    const { setStateValue } = setup();
+    fireEvent.click(row("banana")!);
+    add("Manog");
+    fireEvent.click(row("apple")!);
+    press("End", "Delete");
+    expect(setStateValue).toHaveBeenLastCalledWith("selection", [
+      "banana",
+      "apple",
+    ]);
+  });
+
+  it("removes a deselected entry without a rerun", () => {
+    const { setStateValue } = setup();
+    add("Manog");
+    fireEvent.click(row("Manog")!); // focuses and deselects it
+    setStateValue.mockClear();
+    press("Delete");
+    expect(row("Manog")).toBeNull();
+    expect(setStateValue).not.toHaveBeenCalled();
+  });
+
+  it("removes an entry that only default names", () => {
+    const { setStateValue } = setup({ default_ids: ["Kiwi"] });
+    press("End", "Delete");
+    expect(row("Kiwi")).toBeNull();
+    expect(setStateValue.mock.calls).toEqual([["selection", []]]);
+  });
+
+  it("removes a selected option that left options", () => {
+    const { setStateValue, rerun } = setup();
+    fireEvent.click(row("apple")!);
+    rerun({ items: [{ id: "banana", label: "Banana", group: "Fruit" }] });
+    expect(row("apple")).toHaveTextContent("apple"); // now an added entry
+    press("End", "Delete");
+    expect(row("apple")).toBeNull();
+    expect(setStateValue).toHaveBeenLastCalledWith("selection", []);
+  });
+
+  it("does not bring the entry back on a rerun", () => {
+    const { rerun } = setup();
+    add("Manog");
+    rerun({ state_selection: ["Manog"] });
+    press("End", "Delete");
+    rerun({ state_selection: [] });
+    expect(row("Manog")).toBeNull();
+  });
+
+  it("adds a removed entry again", () => {
+    setup();
+    add("Mango");
+    press("End", "Delete");
+    expect(row("Mango")).toBeNull();
+    add("Mango");
+    expect(row("Mango")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("stays away once the app stored the entry and deleted it again", () => {
+    // Its row became the app's option, so the app decides about it.
+    const { rerun } = setup();
+    add("Kiwi");
+    rerun({ items: [{ id: "Kiwi", label: "Kiwi" }] });
+    fireEvent.click(row("Kiwi")!); // deselects it
+    rerun({});
+    expect(row("Kiwi")).toBeNull();
+  });
+
+  it("keeps the search and moves to a matching row", () => {
+    setup({ enable_search: true });
+    add("Mango");
+    add("Pear");
+    add("Mandarin");
+    const field = screen.getByTestId("stListviewSearch");
+    fireEvent.change(field, { target: { value: "an" } });
+    press("End", "ArrowUp", "Delete");
+    expect(field).toHaveValue("an");
+    expect(rowTexts()).toEqual(["Banana", "Mandarin"]);
+    expect(listbox()).toHaveAttribute(
+      "aria-activedescendant",
+      row("Mandarin")!.id,
+    );
+  });
+
+  it("leaves a row alone when Backspace edits the search", () => {
+    setup({ enable_search: true });
+    add("Mango");
+    press("End");
+    const field = screen.getByTestId("stListviewSearch");
+    fireEvent.keyDown(field, { key: "Backspace" });
+    expect(row("Mango")).toBeInTheDocument();
+  });
+
+  it("shows the placeholder after the only row", () => {
+    setup({ items: [], placeholder: "Nothing here" });
+    add("Mango");
+    press("End", "Delete");
+    expect(screen.getByText("Nothing here")).toBeInTheDocument();
+    press("ArrowDown", "Delete");
+    expect(listbox()).not.toHaveAttribute("aria-activedescendant");
+  });
+
+  it("leaves an option alone", () => {
+    const { setStateValue } = setup();
+    press("Home", "Delete", "Backspace");
+    expect(row("apple")).toBeInTheDocument();
+    expect(setStateValue).not.toHaveBeenCalled();
+  });
+
+  it("ignores the keys while the listview is disabled", () => {
+    const { rerun } = setup();
+    add("Mango");
+    press("End");
+    rerun({ disabled: true });
+    press("Delete");
+    expect(row("Mango")).toBeInTheDocument();
+  });
+
+  describe("with the × on the row", () => {
+    const removeOf = (id: string) =>
+      screen.queryByTestId(`stListviewRemoveOption-${id}`);
+    /** A press and a click with the click count the browser gives both. */
+    function click(target: Element, detail = 1) {
+      fireEvent.mouseDown(target, { detail });
+      fireEvent.click(target, { detail });
+    }
+
+    it("shows a × on the rows that are not in options only", () => {
+      setup({ default_ids: ["Kiwi"] });
+      add("Manog");
+      expect(
+        screen
+          .getAllByTestId(/^stListviewRemoveOption-/)
+          .map((remove) => remove.dataset["testid"]),
+      ).toEqual([
+        "stListviewRemoveOption-Kiwi",
+        "stListviewRemoveOption-Manog",
+      ]);
+    });
+
+    it("drops the × once the entry is an option", () => {
+      const { rerun } = setup();
+      add("Manog");
+      rerun({ items: [{ id: "Manog", label: "Manog" }] });
+      expect(row("Manog")).toBeInTheDocument();
+      expect(removeOf("Manog")).toBeNull();
+    });
+
+    it("describes the row with the text", () => {
+      const { rerun } = setup();
+      add("Manog");
+      expect(row("Manog")).toHaveAccessibleDescription("Remove (Delete key)");
+      expect(row("apple")).not.toHaveAttribute("aria-describedby");
+      rerun({
+        texts: { ...ENGLISH_TEXTS, remove_option: "Entfernen (Entf-Taste)" },
+      });
+      expect(row("Manog")).toHaveAccessibleDescription(
+        "Entfernen (Entf-Taste)",
+      );
+      expect(removeOf("Manog")).toHaveAttribute(
+        "title",
+        "Entfernen (Entf-Taste)",
+      );
+    });
+
+    it("keeps the footer right below the list", () => {
+      // listview.css drops the list's bottom border by this adjacency.
+      const { container } = setup();
+      add("Manog");
+      expect(
+        container.querySelector(".listview-body")!.nextElementSibling,
+      ).toHaveClass("listview-footer");
+    });
+
+    it("a click on the × removes the row and focuses its neighbor", () => {
+      const { setStateValue } = setup();
+      add("Manog");
+      add("Pear");
+      click(removeOf("Manog")!);
+      expect(row("Manog")).toBeNull();
+      expect(setStateValue).toHaveBeenLastCalledWith("selection", ["Pear"]);
+      expect(listbox()).toHaveAttribute(
+        "aria-activedescendant",
+        row("Pear")!.id,
+      );
+    });
+
+    it("a press on the × that slides off does nothing", () => {
+      // The browser sends the click to the element around both places.
+      const { setStateValue } = setup();
+      add("Manog");
+      setStateValue.mockClear();
+      fireEvent.mouseDown(removeOf("Manog")!, { detail: 1 });
+      fireEvent.click(row("Manog")!, { detail: 1 });
+      expect(row("Manog")).toHaveAttribute("aria-selected", "true");
+      expect(setStateValue).not.toHaveBeenCalled();
+      click(row("Manog")!); // the next click counts again
+      expect(row("Manog")).toHaveAttribute("aria-selected", "false");
+    });
+
+    it("a click without a press counts after a press that left the list", () => {
+      // Assistive technology clicks without a press: element.click().
+      setup();
+      add("Manog");
+      fireEvent.mouseDown(removeOf("Manog")!, { detail: 1 });
+      fireEvent.click(row("Manog")!, { detail: 0 });
+      expect(row("Manog")).toHaveAttribute("aria-selected", "false");
+    });
+
+    it("the second press after a click on the × marks no text", () => {
+      setup();
+      add("Manog");
+      click(removeOf("Manog")!);
+      // fireEvent returns false once a handler prevented the default.
+      expect(fireEvent.mouseDown(row("apple")!, { detail: 2 })).toBe(false);
+    });
+
+    it("the second click of a double-click removes nothing", () => {
+      // The next row moves under the pointer once the first one is gone.
+      setup();
+      add("Manog");
+      add("Pear");
+      click(removeOf("Manog")!);
+      click(removeOf("Pear")!, 2);
+      expect(row("Pear")).toBeInTheDocument();
+    });
+
+    it("the second click selects no row", () => {
+      setup();
+      add("Manog");
+      click(removeOf("Manog")!);
+      click(row("apple")!, 2);
+      expect(row("apple")).toHaveAttribute("aria-selected", "false");
+    });
+
+    it("the second click on a header after a × toggles no group", () => {
+      const { container } = setup({ collapsible_groups: true });
+      add("Manog");
+      click(removeOf("Manog")!);
+      click(container.querySelector(".listview-group-header")!, 2);
+      expect(row("apple")).toBeInTheDocument();
+      expect(row("carrot")).toBeInTheDocument();
+    });
+
+    it("a third click removes again", () => {
+      setup();
+      add("Manog");
+      add("Pear");
+      click(removeOf("Manog")!);
+      click(removeOf("Pear")!, 2);
+      click(removeOf("Pear")!, 3);
+      expect(row("Pear")).toBeNull();
+    });
+
+    it("removes a muted entry at the cap", () => {
+      const { setStateValue } = setup({ max_selections: 1 });
+      add("Manog");
+      click(row("Manog")!); // deselects it
+      click(row("apple")!);
+      expect(row("Manog")).toHaveClass("listview-item--muted");
+      setStateValue.mockClear();
+      click(removeOf("Manog")!);
+      expect(row("Manog")).toBeNull();
+      expect(setStateValue).not.toHaveBeenCalled();
+    });
+
+    it("shows no × while the listview is disabled", () => {
+      const { rerun } = setup();
+      add("Manog");
+      rerun({ disabled: true });
+      expect(row("Manog")).toBeInTheDocument();
+      expect(removeOf("Manog")).toBeNull();
+      expect(row("Manog")).not.toHaveAttribute("aria-describedby");
+    });
   });
 });

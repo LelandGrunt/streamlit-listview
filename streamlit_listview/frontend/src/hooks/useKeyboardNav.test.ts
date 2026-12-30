@@ -22,10 +22,11 @@ type FakeKeyEvent = React.KeyboardEvent<HTMLDivElement> & {
  * because neither rows nor headers are focusable, so the list itself is what
  * holds DOM focus.
  */
-function keyEvent(key: string, shiftKey = false): FakeKeyEvent {
+function keyEvent(key: string, shiftKey = false, repeat = false): FakeKeyEvent {
   return {
     key,
     shiftKey,
+    repeat,
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as FakeKeyEvent;
@@ -718,5 +719,132 @@ describe("focus while the focusable list changes", () => {
     // The hidden row is no longer remembered: it lost focus to a real move.
     rerender({ items: full });
     expect(result.current.focusedId).toBe("a");
+  });
+});
+
+describe("removing a row", () => {
+  const mango: ListviewItem = { id: "Mango", label: "Mango" };
+  const pear: ListviewItem = { id: "Pear", label: "Pear" };
+  const removableRows = new Set([mango, pear]);
+
+  function setup(nodes: NavNode[], focused: Id) {
+    const onRemove = vi.fn();
+    const scrollToId = vi.fn();
+    const { result } = renderHook(() =>
+      useKeyboardNav({
+        nodes,
+        onSelect: vi.fn(),
+        removableRows,
+        onRemove,
+        scrollToId,
+      }),
+    );
+    act(() => result.current.setFocusToId(focused));
+    return { result, onRemove, scrollToId };
+  }
+
+  it.each(["Delete", "Backspace"])("%s removes the focused row", (key) => {
+    const { result, onRemove, scrollToId } = setup(
+      [...items, mango, pear],
+      "Mango",
+    );
+    const event = keyEvent(key);
+    act(() => result.current.onKeyDown(event));
+    expect(onRemove.mock.calls).toEqual([["Mango"]]);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(result.current.focusedId).toBe("Pear"); // the row below
+    expect(scrollToId).toHaveBeenLastCalledWith("Pear");
+  });
+
+  it("moves the focus up from the last row", () => {
+    const { result } = setup([...items, mango], "Mango");
+    act(() => result.current.onKeyDown(keyEvent("Delete")));
+    expect(result.current.focusedId).toBe(4);
+  });
+
+  it("ignores a held key", () => {
+    // Each repeat would remove the next added row.
+    const { result, onRemove } = setup([...items, mango, pear], "Mango");
+    act(() => result.current.onKeyDown(keyEvent("Delete", false, true)));
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(result.current.focusedId).toBe("Mango");
+  });
+
+  it.each(["ctrlKey", "altKey", "metaKey"])(
+    "leaves Delete with %s to the browser",
+    (modifier) => {
+      // Ctrl+Shift+Delete, for one, opens a dialog of the browser.
+      const { result, onRemove } = setup([...items, mango], "Mango");
+      const event = { ...keyEvent("Delete"), [modifier]: true };
+      act(() => result.current.onKeyDown(event));
+      expect(onRemove).not.toHaveBeenCalled();
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves an option, a header and an unfocused list alone", () => {
+    const { result, onRemove } = setup(
+      [new GroupNode("Fruit", true), items[0]!, mango],
+      "a",
+    );
+    act(() => result.current.onKeyDown(keyEvent("Delete")));
+    expect(result.current.focusedId).toBe("a");
+    act(() => result.current.setFocusToGroup("Fruit"));
+    act(() => result.current.onKeyDown(keyEvent("Delete")));
+    expect(result.current.focusedGroup).toBe("Fruit");
+    expect(onRemove).not.toHaveBeenCalled();
+
+    const idle = renderHook(() =>
+      useKeyboardNav({
+        nodes: [mango],
+        onSelect: vi.fn(),
+        removableRows,
+        onRemove,
+      }),
+    );
+    act(() => idle.result.current.onKeyDown(keyEvent("Delete")));
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it("removeRow moves the focus next to the removed row, wherever it was", () => {
+    // A click on a row's × takes this path.
+    const { result, onRemove } = setup([...items, mango, pear], "a");
+    act(() => result.current.removeRow("Mango"));
+    expect(onRemove.mock.calls).toEqual([["Mango"]]);
+    expect(result.current.focusedId).toBe("Pear");
+  });
+
+  it("skips the header that disappears with its only row", () => {
+    const { result } = setup(
+      [
+        new GroupNode("Fruit", true),
+        items[0]!,
+        new GroupNode(null, true),
+        mango,
+      ],
+      "Mango",
+    );
+    act(() => result.current.removeRow("Mango"));
+    expect(result.current.focusedId).toBe("a");
+    expect(result.current.focusedGroup).toBeUndefined();
+  });
+
+  it("moves to the header while a disabled row stays under it", () => {
+    const { result } = setup(
+      [new GroupNode(null, true), items[1]!, mango], // "b" is disabled
+      "Mango",
+    );
+    act(() => result.current.removeRow("Mango"));
+    expect(result.current.focusedGroup).toBeNull();
+  });
+
+  it.each([
+    ["the only row", [mango]],
+    ["the only row under the only header", [new GroupNode(null, true), mango]],
+  ])("leaves nothing focused after %s", (_name, nodes) => {
+    const { result } = setup(nodes, "Mango");
+    act(() => result.current.removeRow("Mango"));
+    expect(result.current.focusedId).toBeNull();
+    expect(result.current.focusedGroup).toBeUndefined();
   });
 });

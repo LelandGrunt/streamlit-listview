@@ -85,10 +85,12 @@ def test_the_cap_hint_names_the_number(texts, cap, hint):
     assert payload_texts(texts, cap)["max_selections_hint"] == hint
 
 
-def test_the_payload_always_holds_the_six_texts():
+def test_the_payload_always_holds_the_seven_texts():
     texts = payload_texts(DE, None)
     assert tuple(texts) == PAYLOAD_KEYS
+    assert len(texts) == 7
     assert texts["add_option"] == "Neu"
+    assert texts["remove_option"] == "Remove (Delete key)"
     assert texts["select_all"] == "Select all"
 
 

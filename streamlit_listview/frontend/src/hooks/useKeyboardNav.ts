@@ -47,6 +47,13 @@ export interface UseKeyboardNavArgs {
    */
   onSetAllGroups?: ((collapsed: boolean) => void) | undefined;
   /**
+   * The rows that Delete and Backspace remove, as the objects in `nodes`.
+   * Optional.
+   */
+  removableRows?: ReadonlySet<ListviewItem> | undefined;
+  /** Removes a row's entry; the focus has left the row by then. Optional. */
+  onRemove?: ((id: Id) => void) | undefined;
+  /**
    * True while a search shows the rows of closed groups too, so closing the
    * groups hides no row. Optional.
    */
@@ -82,16 +89,22 @@ export interface UseKeyboardNavResult {
   setFocusToId: (id: Id) => void;
   /** Programmatically set focus to a group's header (e.g. on click). No-op if it has none. */
   setFocusToGroup: (group: GroupKey) => void;
+  /**
+   * Moves the focus to the row or header next to a row, then removes the
+   * row's entry through `onRemove`.
+   */
+  removeRow: (id: Id) => void;
 }
 
 /**
- * What a key does: move the focus to a node, select a row, open or close a
- * group, or nothing at all (Enter with nothing focused; the key is still the
- * list's).
+ * What a key does: move the focus to a node, select or remove a row, open or
+ * close a group, or nothing at all (Enter with nothing focused, a held Delete;
+ * the key is still the list's).
  */
 type Action =
   | { type: "move"; index: number }
   | { type: "select"; id: Id }
+  | { type: "remove"; id: Id }
   | { type: "toggle"; group: GroupKey }
   | { type: "none" };
 
@@ -102,6 +115,8 @@ interface Focus {
 }
 
 const ACTIVATE_KEYS = new Set(["Enter", " ", "Spacebar"]);
+// The delete key of a Mac keyboard sends Backspace.
+const REMOVE_KEYS = new Set(["Delete", "Backspace"]);
 
 /** Where a focus-moving key puts the focus, or undefined for any other key. */
 function moveIndex(
@@ -183,6 +198,53 @@ function allGroupsKey(
   return event.shiftKey && event.key === "ArrowRight" ? false : undefined;
 }
 
+/** Whether Ctrl, Alt or Meta (Cmd) is down. */
+function hasSystemModifier(event: KeyboardEvent<HTMLDivElement>): boolean {
+  return event.ctrlKey || event.altKey || event.metaKey;
+}
+
+/**
+ * Delete/Backspace on a removable row: remove it. A held key does so once: the
+ * focus moves to the next row, and each repeat would remove that one too. With
+ * Ctrl, Alt or Meta the key belongs to the browser or the system.
+ */
+function removal(
+  event: KeyboardEvent<HTMLDivElement>,
+  node: NavNode | undefined,
+  removableRows: ReadonlySet<ListviewItem> | undefined,
+): Action | undefined {
+  if (
+    !REMOVE_KEYS.has(event.key) ||
+    hasSystemModifier(event) ||
+    node === undefined ||
+    node instanceof GroupNode ||
+    !removableRows?.has(node)
+  ) {
+    return undefined;
+  }
+  return event.repeat ? { type: "none" } : { type: "remove", id: node.id };
+}
+
+/**
+ * The index in `focusable` that takes the focus when the row at `index` goes:
+ * the node below it, else the one above. Below 0 when none is left.
+ */
+function neighborOf(
+  nodes: NavNode[],
+  focusable: NavNode[],
+  index: number,
+): number {
+  if (index + 1 < focusable.length) {
+    return index + 1;
+  }
+  // The header above goes too when this row is the only one under it. `nodes`
+  // holds the disabled rows as well, and those keep their header.
+  const at = nodes.indexOf(elementAt(focusable, index));
+  const isOnlyRow =
+    nodes[at - 1] instanceof GroupNode && at === nodes.length - 1;
+  return index - (isOnlyRow ? 2 : 1);
+}
+
 /** What `key` does with the focus at `current`; undefined leaves the key alone. */
 function actionFor(
   key: string,
@@ -216,6 +278,7 @@ function actionFor(
  * Enter/Space on a header opens or closes it (the WAI-ARIA Tree View keys).
  * Shift+ArrowLeft closes every group and Shift+ArrowRight opens them all; the
  * focus leaves a row for its header when the closing hides that row.
+ * Delete and Backspace remove a focused row that is in `removableRows`.
  *
  * Focus is stored as the focused row's **id**, or the focused header's group,
  * and the position in `focusable` is derived from it while rendering. Storing
@@ -241,6 +304,8 @@ export function useKeyboardNav({
   onSelect,
   onToggleGroup,
   onSetAllGroups,
+  removableRows,
+  onRemove,
   searching = false,
   onSlash,
   onEscape,
@@ -347,17 +412,34 @@ export function useKeyboardNav({
     [focusable, setFocused, scrollToId, scrollToGroup],
   );
 
+  // The focus moves first: afterwards the row's place in the list is unknown.
+  const removeRow = useCallback(
+    (id: Id) => {
+      const current = indexOf({ row: id, group: undefined });
+      const neighbor = neighborOf(nodes, focusable, current);
+      if (neighbor < 0) {
+        setFocused({ row: null, group: undefined });
+      } else {
+        moveFocusTo(neighbor);
+      }
+      onRemove?.(id);
+    },
+    [nodes, focusable, indexOf, moveFocusTo, setFocused, onRemove],
+  );
+
   const perform = useCallback(
     (action: Action) => {
       if (action.type === "move") {
         moveFocusTo(action.index);
       } else if (action.type === "select") {
         onSelect(action.id);
+      } else if (action.type === "remove") {
+        removeRow(action.id);
       } else if (action.type === "toggle") {
         onToggleGroup?.(action.group);
       }
     },
-    [moveFocusTo, onSelect, onToggleGroup],
+    [moveFocusTo, onSelect, removeRow, onToggleGroup],
   );
 
   // After every group closed or opened: the focus leaves a row that the closing
@@ -396,14 +478,32 @@ export function useKeyboardNav({
         refocus(collapsed, current);
         return;
       }
-      const action = actionFor(event.key, focusable, current);
+      const action =
+        removal(event, focusable[current], removableRows) ??
+        actionFor(event.key, focusable, current);
       if (action !== undefined) {
         event.preventDefault();
         perform(action);
       }
     },
-    [focusable, indexOf, perform, onSetAllGroups, refocus, onSlash, onEscape],
+    [
+      focusable,
+      indexOf,
+      perform,
+      onSetAllGroups,
+      refocus,
+      removableRows,
+      onSlash,
+      onEscape,
+    ],
   );
 
-  return { focusedId, focusedGroup, onKeyDown, setFocusToId, setFocusToGroup };
+  return {
+    focusedId,
+    focusedGroup,
+    onKeyDown,
+    setFocusToId,
+    setFocusToGroup,
+    removeRow,
+  };
 }

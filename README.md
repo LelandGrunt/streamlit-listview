@@ -31,7 +31,7 @@ A selectable, scrollable **list widget** for Streamlit — with grouping, search
 - **Live search** — filters by label as you type, optionally **pinned** (stays put while the list scrolls).
 - **Sorting** — order items, group headers, or both alphabetically (ascending or descending).
 - **Select all / Deselect all** toggle for multi-select, scoped to the rows matching the current search — including rows inside collapsed groups (collapse is visual, not a filter) — excluding disabled rows. Select all adds the rows in the order shown, so a `max_selections` cap takes them from the top of the list.
-- **Add new options** — let users enter values that aren't in the list, in a field below it; each comes back in the type of the other options (see [Return value](#return-value)). Text that names an option already in the list selects that option instead of adding a duplicate row ([Return value](#return-value) says how text names an option). Either way, the list scrolls to that row, unless the search hides it. At the `max_selections` cap, or for the text of a disabled option, the field keeps the text and says why it selected nothing — unless that option is already selected, which the field takes as it is.
+- **Add new options** — let users enter values that aren't in the list, in a field below it; each comes back in the type of the other options (see [Return value](#return-value)). Text that names an option already in the list selects that option instead of adding a duplicate row ([Return value](#return-value) says how text names an option). Either way, the list scrolls to that row, unless the search hides it. The × on an added row, or the Delete key, removes the entry again. At the `max_selections` cap, or for the text of a disabled option, the field keeps the text and says why it selected nothing — unless that option is already selected, which the field takes as it is.
 - **Jump to default** — scrolls the first `default` id into view on first render, and again whenever `default` changes; a collapsed group that holds it opens. The list scrolls, never the surrounding page.
 - **Native theming** — pure `--st-*` CSS variables, so light, dark, and custom themes apply automatically. No Bootstrap, no hardcoded palette.
 - **Markdown labels & help** — the Markdown of Streamlit's own widgets (GFM + Streamlit directives like `:red[…]`, badges, `:material/icon:`, `:streamlit:`, emoji), with three exceptions (see [Markdown](#markdown-label--help)).
@@ -272,7 +272,15 @@ The add field trims the text, then looks for a row it names in three passes; the
 
 Within a pass, the row higher in the list wins. With the options `{"id": "Paris", "label": "Berlin"}` and `{"id": "other", "label": "Paris"}`, the text `Paris` therefore selects the row that reads Berlin. Text that names no row becomes a new entry.
 
-An added entry is a row of the widget only: `listview()` never adds it to your `options`. It stays in the list after the user deselects it, for as long as the widget keeps its state. A move between `st.sidebar` and the main body keeps only the entries still selected. A new `key`, or a parameter change on a widget without one, starts again from your `options` and `default`. To keep an entry, add the returned value to options you store yourself, such as a list in `st.session_state`; from then on its row is that option.
+An added entry is a row of the widget only: `listview()` never adds it to your `options`. It stays in the list after the user deselects it, until the user removes it or the widget loses its state. A move between `st.sidebar` and the main body keeps only the entries still selected. A new `key`, or a parameter change on a widget without one, starts again from your `options` and `default`. To keep an entry, add the returned value to options you store yourself, such as a list in `st.session_state`; from then on its row is that option.
+
+**The user removes an added entry** with the × on its row, or with Delete or Backspace while the row has the focus. The × shows on every row that is not in your `options`:
+
+- an entry the user typed;
+- an entry that only `default` names, which returns when the widget starts again;
+- a selected option that a keyed widget keeps after you remove it from `options`.
+
+The removal of a selected entry deselects it and calls `on_change`. The removal of any other entry changes no returned value and calls nothing. An entry that you store in your `options` is an option and has no ×, so your app offers its removal. A disabled listview shows no ×.
 
 ### Changing `options`, `max_selections` or `selection_mode` later
 
@@ -342,6 +350,7 @@ It takes a dict with any of these keys. A missing key keeps the English text.
 | `ungrouped_label`      | "Other"                                                                       | As the header of the options without a group.                                                                  |
 | `no_options`           | "No options to select"                                                        | Instead of the list, when `options` is empty and `accept_new_options=False`.                                   |
 | `add_option`           | "Add option"                                                                  | In the empty add field of `accept_new_options`. A screen reader speaks it as the name of the field.            |
+| `remove_option`        | "Remove (Delete key)"                                                         | As the tooltip of the × on an added entry. A screen reader speaks it as the description of the row.            |
 | `select_all`           | "Select all"                                                                  | On the toggle of `select_all`.                                                                                 |
 | `deselect_all`         | "Deselect all"                                                                | On the same toggle, once every option that it covers is selected, or some are and `max_selections` is reached. |
 | `whole_number_hint`    | "Enter a whole number"                                                        | Below the add field, when all options are `int` and the user enters something else.                            |
@@ -364,6 +373,7 @@ TEXTS = {
         "ungrouped_label": "Sonstige",
         "no_options": "Keine Optionen verfügbar",
         "add_option": "Option hinzufügen",
+        "remove_option": "Entfernen (Entf-Taste)",
         "select_all": "Alles auswählen",
         "deselect_all": "Auswahl aufheben",
         "whole_number_hint": "Nur ganze Zahlen eingeben",
@@ -417,7 +427,7 @@ listview(
 )
 ```
 
-If you check your code with a type checker, annotate the table: `TEXTS: dict[str, ListviewTexts] = {...}`. `ListviewTexts`, which the package exports, names the nine keys, so your editor completes them and the type checker reports a misspelled one. A plain `dict[str, str]` works too.
+If you check your code with a type checker, annotate the table: `TEXTS: dict[str, ListviewTexts] = {...}`. `ListviewTexts`, which the package exports, names the ten keys, so your editor completes them and the type checker reports a misspelled one. A plain `dict[str, str]` works too.
 
 Three names that only a screen reader speaks stay English: "Search" for the search field, "Clear search" for its button, and "Help for" with the label for the help icon.
 
@@ -436,19 +446,22 @@ Only `label` and `help` render Markdown. Option labels, the labels `format_func`
 
 Tab into the list, then:
 
-| Key           | Effect                                                                                                           |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| ↑ / ↓         | Moves the focus to the previous or next row; disabled rows are skipped.                                          |
-| Home / End    | Moves the focus to the first or last row.                                                                        |
-| Enter / Space | Selects the focused row, or deselects it when it is selected.                                                    |
-| `/`           | Moves to the search field (with `enable_search=True`).                                                           |
-| Esc           | Clears the search text; with an empty search, clears the selection, and calls `on_change` if that removed a row. |
-| →             | With `collapsible_groups=True`: opens a closed group; on an open group, moves to the group's first row.          |
-| ←             | With `collapsible_groups=True`: closes an open group; on a row, moves to the row's group header.                 |
-| Shift + →     | With `collapsible_groups=True`: opens all groups.                                                                |
-| Shift + ←     | With `collapsible_groups=True`: closes all groups; from a row, moves to its group header, except in a search.    |
+| Key                | Effect                                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| ↑ / ↓              | Moves the focus to the previous or next row; disabled rows are skipped.                                          |
+| Home / End         | Moves the focus to the first or last row.                                                                        |
+| Enter / Space      | Selects the focused row, or deselects it when it is selected.                                                    |
+| Delete / Backspace | Removes the focused row when it shows a ×, and moves the focus to the row below, else to the one above.          |
+| `/`                | Moves to the search field (with `enable_search=True`).                                                           |
+| Esc                | Clears the search text; with an empty search, clears the selection, and calls `on_change` if that removed a row. |
+| →                  | With `collapsible_groups=True`: opens a closed group; on an open group, moves to the group's first row.          |
+| ←                  | With `collapsible_groups=True`: closes an open group; on a row, moves to the row's group header.                 |
+| Shift + →          | With `collapsible_groups=True`: opens all groups.                                                                |
+| Shift + ←          | With `collapsible_groups=True`: closes all groups; from a row, moves to its group header, except in a search.    |
 
 Esc works the same in the search field. A disabled row stays selected when Esc clears the selection.
+
+A screen reader speaks the text of the ×, "Remove (Delete key)", as the description of the row. On a touchscreen without a keyboard, a screen reader offers no way to remove an entry.
 
 With `collapsible_groups=True` the group headers take the focus too: ↑ / ↓, Home and End stop on them, and Enter or Space opens or closes the focused group. The list is a single Tab stop.
 

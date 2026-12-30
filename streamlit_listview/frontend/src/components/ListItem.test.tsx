@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ListItem } from "./ListItem";
+import type { RowRemoval } from "./ListItem";
 import type { ListviewItem } from "../types";
 
 const base: ListviewItem = { id: "a", label: "Apple" };
@@ -175,5 +176,50 @@ describe("ListItem", () => {
     expect(row.getAttribute("aria-posinset")).toBe("2");
     expect(row.getAttribute("aria-setsize")).toBe("3");
     expect(row.getAttribute("data-testid")).toBe("stListviewOption-a");
+  });
+});
+
+describe("ListItem removal", () => {
+  function setup(removal?: RowRemoval) {
+    const onSelect = vi.fn();
+    render(
+      <ListItem
+        item={{ id: "Mango", label: "Mango" }}
+        domId="listview-opt-Mango"
+        posInSet={1}
+        setSize={1}
+        selected={false}
+        disabled={false}
+        focused={false}
+        muted={false}
+        onSelect={onSelect}
+        removal={removal}
+      />,
+    );
+    return { onSelect };
+  }
+
+  it("draws a × that removes the row and does not select it", () => {
+    const onRemove = vi.fn();
+    const { onSelect } = setup({
+      text: "Remove (Delete key)",
+      textId: "remove-text",
+      onRemove,
+    });
+    // The × adds nothing to the row's name; the description says what to do.
+    const row = screen.getByRole("option", { name: "Mango" });
+    expect(row).toHaveAttribute("aria-describedby", "remove-text");
+    const remove = screen.getByTestId("stListviewRemoveOption-Mango");
+    expect(remove).toHaveAttribute("title", "Remove (Delete key)");
+    expect(remove).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(remove);
+    expect(onRemove.mock.calls).toEqual([["Mango"]]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("draws no × without removal", () => {
+    setup();
+    expect(screen.queryByTestId("stListviewRemoveOption-Mango")).toBeNull();
+    expect(screen.getByRole("option")).not.toHaveAttribute("aria-describedby");
   });
 });

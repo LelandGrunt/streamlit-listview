@@ -5,6 +5,7 @@ import type { GroupKey } from "../hooks/useCollapse";
 import { groupDomId, idKey, optionDomId } from "../utils/ids";
 import { GroupHeader } from "./GroupHeader";
 import { ListItem } from "./ListItem";
+import type { RowRemoval } from "./ListItem";
 
 export interface GroupBlockProps {
   block: RenderBlock;
@@ -31,6 +32,10 @@ export interface GroupBlockProps {
   focusedGroup: GroupKey | undefined;
   /** The row click handler; a stable identity, so the memoized rows bail out. */
   onItemClick: (id: Id) => void;
+  /** The rows that show a ×, by item object, as `rowPosition` keys them. */
+  removableRows: ReadonlySet<ListviewItem>;
+  /** What those rows need; a stable identity, so the memoized rows bail out. */
+  removal: RowRemoval;
   /** A click on a header: opens or closes its group and focuses the header. */
   onHeaderClick: (group: GroupKey, header: HTMLElement) => void;
 }
@@ -95,6 +100,8 @@ export const GroupBlock: FC<GroupBlockProps> = ({
   focusedId,
   focusedGroup,
   onItemClick,
+  removableRows,
+  removal,
   onHeaderClick,
 }) => {
   // A named block shows its group; the block without a group shows
@@ -161,6 +168,7 @@ export const GroupBlock: FC<GroupBlockProps> = ({
                 focused={focusedId === item.id}
                 muted={isMuted(item.id)}
                 onSelect={onItemClick}
+                removal={removableRows.has(item) ? removal : undefined}
               />
             ))}
           </div>

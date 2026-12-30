@@ -410,6 +410,30 @@
   cursor: not-allowed;
 }
 
+/* A row the user can remove shows a × in the look of the search field's clear
+   button. The × lies outside the flow, as high as the row, so it adds no height;
+   the row keeps its width free (0.75rem on both sides of the glyph), and a long
+   label wraps or breaks beside it. */
+.listview-item--removable {
+  padding-right: calc(1em + 1.5rem);
+}
+.listview-item--removable > .listview-item__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.listview-item__remove {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(1em + 1.5rem);
+  cursor: pointer;
+  color: var(--listview-faded-text-60);
+}
+
 /*
  * Widget label row (Streamlit WidgetLabel parity): small text + a trailing
  * right-pushed help slot. The container's display/visibility is driven inline

@@ -32,6 +32,7 @@ export type NewOptionKind = "dict" | "int" | "str";
  */
 export interface ListviewTexts {
   add_option: string; // placeholder and accessible name of the add field
+  remove_option: string; // tooltip of the × and description of its row
   select_all: string;
   deselect_all: string;
   whole_number_hint: string;

@@ -15,6 +15,7 @@ class ListviewTexts(TypedDict, total=False):
     ungrouped_label: str
     no_options: str
     add_option: str
+    remove_option: str
     select_all: str
     deselect_all: str
     whole_number_hint: str
@@ -33,6 +34,7 @@ ENGLISH_TEXTS: Mapping[str, str] = {
     "ungrouped_label": "Other",
     "no_options": "No options to select",
     "add_option": "Add option",
+    "remove_option": "Remove (Delete key)",
     "select_all": "Select all",
     "deselect_all": "Deselect all",
     "whole_number_hint": "Enter a whole number",
@@ -49,6 +51,7 @@ _ENGLISH_HINT_FOR_ONE = "You can only select up to 1 option. Remove an option fi
 # other three ship under the names of their parameters.
 PAYLOAD_KEYS: tuple[str, ...] = (
     "add_option",
+    "remove_option",
     "select_all",
     "deselect_all",
     "whole_number_hint",

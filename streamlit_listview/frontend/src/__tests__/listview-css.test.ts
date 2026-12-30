@@ -262,6 +262,23 @@ describe("listview.css base theming", () => {
     );
   });
 
+  it("draws the × in the search field's clear color, without adding height", () => {
+    // Out of the flow, so a row with a × is as high as one without. The row
+    // keeps the ×'s width free, and a long label wraps or breaks beside it.
+    const remove = css.match(/\.listview-item__remove\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(remove).toMatch(/position:\s*absolute/);
+    expect(remove).toMatch(/top:\s*0/);
+    expect(remove).toMatch(/bottom:\s*0/);
+    expect(remove).toMatch(/cursor:\s*pointer/);
+    expect(remove).toMatch(/color:\s*var\(--listview-faded-text-60\)/);
+    const width = remove.match(/width:\s*([^;]+);/)?.[1];
+    const row = css.match(/\.listview-item--removable\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(row.match(/padding-right:\s*([^;]+);/)?.[1]).toBe(width);
+    expect(css).toMatch(
+      /\.listview-item--removable\s*>\s*\.listview-item__label\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/,
+    );
+  });
+
   it("draws the row focus ring for keyboard focus only", () => {
     // Clicking a row moves the active descendant too, and the old ring followed
     // it: every mouse click left a 2px primary frame on the clicked row, which

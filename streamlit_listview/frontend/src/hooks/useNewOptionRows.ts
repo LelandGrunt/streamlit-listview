@@ -76,6 +76,11 @@ export interface UseNewOptionRowsResult {
    * is deselected. Stable identity.
    */
   rememberAdded: (id: Id) => void;
+  /**
+   * Drops an added entry, so its row goes once the selection no longer names
+   * it either. Stable identity.
+   */
+  forgetAdded: (id: Id) => void;
 }
 
 /**
@@ -123,6 +128,14 @@ export function useNewOptionRows({
     () => (acceptNewOptions ? itemIdByKey(items) : EMPTY_ID_MAP),
     [acceptNewOptions, items],
   );
+
+  // An added entry that the app stored in `options` is an option from then on:
+  // when the app deletes it there, its row goes, unless it is still selected.
+  // Set while rendering, so no commit shows a row that is already gone.
+  const stillNew = addedItems.filter((it) => !knownIds.has(idKey(it.id)));
+  if (stillNew.length < addedItems.length) {
+    setAddedItems(stillNew);
+  }
 
   // Synthetic rows for ids absent from items, surfaced only when
   // accept_new_options is on: the persisted added options PLUS any other
@@ -201,5 +214,10 @@ export function useNewOptionRows({
     });
   }, []);
 
-  return { newOptionItems, allItems, rememberAdded };
+  const forgetAdded = useCallback((id: Id) => {
+    const key = idKey(id);
+    setAddedItems((prev) => prev.filter((it) => idKey(it.id) !== key));
+  }, []);
+
+  return { newOptionItems, allItems, rememberAdded, forgetAdded };
 }

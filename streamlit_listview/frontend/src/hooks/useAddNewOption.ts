@@ -175,9 +175,9 @@ export function useAddNewOption({
         return texts.whole_number_hint;
       }
       // In multi mode at the cap the add would be rejected by useSelection, so do
-      // NOT persist a phantom row that was never actually selected (and that the
-      // user then cannot easily remove); refuse it, which keeps the text. Single
-      // mode always replaces, so atCap is never set there.
+      // NOT persist a phantom row that was never actually selected; refuse it,
+      // which keeps the text. Single mode always replaces, so atCap is never set
+      // there.
       if (selection.atCap) {
         return texts.max_selections_hint;
       }

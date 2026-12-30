@@ -20,6 +20,7 @@ GERMAN = {
     "ungrouped_label": "Sonstige",
     "no_options": "Keine Optionen verfügbar",
     "add_option": "Option hinzufügen",
+    "remove_option": "Entfernen (Entf-Taste)",
     "select_all": "Alles auswählen",
     "deselect_all": "Auswahl aufheben",
     "whole_number_hint": "Nur ganze Zahlen eingeben",
@@ -299,3 +300,27 @@ listview(
     disabled=True,
     key="toggle_all_disabled",
 )
+
+st.subheader("Remove an added entry")
+# 160 px makes the frame overflow, so an added entry starts out of view, and the
+# list shrinks under the pointer when one goes.
+if "removable_runs" not in st.session_state:
+    st.session_state.removable_runs = 0
+
+
+def _removable_changed():
+    st.session_state.removable_runs += 1
+
+
+removable = listview(
+    "Remove adds",
+    OPTIONS,
+    selection_mode="multi",
+    accept_new_options=True,
+    collapsible_groups=True,
+    height=160,
+    on_change=_removable_changed,
+    key="removable",
+)
+st.text(f"removable_echo={removable!r}")
+st.text(f"removable_runs={st.session_state.removable_runs}")

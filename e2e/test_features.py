@@ -36,6 +36,7 @@ _INSTANCE_NAME = {
     "long_empty": "Long and empty",
     "toggle_all": "Toggle all groups",
     "toggle_all_disabled": "Toggle all groups, disabled",
+    "removable": "Remove adds",
 }
 
 
@@ -799,3 +800,142 @@ def test_footer_seam_stays_a_divider_while_the_frame_lights(page: Page):
     assert edges["left"] == lit[0] and edges["top"] == lit[0]
     assert seam == rest
     assert edges["bottomWidth"] == "0px"
+
+
+def _option(root: Locator, id_: str) -> Locator:
+    return root.get_by_test_id(f"stListviewOption-{id_}")
+
+
+def _x(root: Locator, id_: str) -> Locator:
+    """The × of an added entry."""
+    return root.get_by_test_id(f"stListviewRemoveOption-{id_}")
+
+
+def _expect_in_frame(part: Locator) -> None:
+    """Waits until the list has scrolled `part` into its frame."""
+    part.page.wait_for_function(
+        """el => {
+            const frame = el.closest(".listview-body").getBoundingClientRect();
+            const box = el.getBoundingClientRect();
+            return box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1;
+        }""",
+        arg=part.element_handle(),
+    )
+
+
+def _add_entry(root: Locator, text: str) -> Locator:
+    """Types a new entry; returns its row, selected and scrolled into view."""
+    field = root.get_by_test_id("stListviewNewOption")
+    # WebKit does not scroll the page to a field that takes the focus, and rows
+    # off the screen have an estimated height.
+    field.scroll_into_view_if_needed()
+    field.fill(text)
+    field.press("Enter")
+    row = _option(root, text)
+    expect(row).to_have_attribute("aria-selected", "true")
+    _expect_in_frame(row)
+    return row
+
+
+def test_the_x_removes_an_added_entry(page: Page):
+    root = _root(page, "removable")
+    row = _add_entry(root, "Manog")
+    expect(stext(page, "removable_runs")).to_have_text("removable_runs=1")
+    _x(root, "Manog").click()
+    expect(row).to_have_count(0)
+    # The removal deselects the entry: one rerun, and listview() returns no trace.
+    expect(echo(page, "removable")).to_have_text("removable_echo=[]")
+    expect(stext(page, "removable_runs")).to_have_text("removable_runs=2")
+
+
+def test_a_double_click_on_the_x_removes_one_entry(page: Page):
+    # At the end of its scroll range the list shrinks from above, so the row
+    # above comes under the pointer before the second click.
+    root = _root(page, "removable")
+    kept = _add_entry(root, "Manog")
+    row = _add_entry(root, "Pear")
+    root.locator(".listview-body").evaluate("el => el.scrollTo(0, el.scrollHeight)")
+    _x(root, "Pear").dblclick()
+    expect(row).to_have_count(0)
+    expect(echo(page, "removable")).to_have_text(
+        "removable_echo=[{'id': 'Manog', 'label': 'Manog'}]"
+    )
+    expect(kept).to_have_attribute("aria-selected", "true")
+
+
+@pytest.mark.parametrize("key", ["Delete", "Backspace"])
+def test_a_key_removes_an_added_entry(page: Page, key: str):
+    root = _root(page, "removable")
+    runs = stext(page, "removable_runs")
+    # One step per rerun: Streamlit joins the changes of steps that overlap one.
+    above = _add_entry(root, "Manog")
+    expect(runs).to_have_text("removable_runs=1")
+    row = _add_entry(root, "Pear")
+    expect(runs).to_have_text("removable_runs=2")
+    row.click()  # focuses the row and deselects it
+    expect(runs).to_have_text("removable_runs=3")
+    page.keyboard.down(key)
+    page.keyboard.down(key)  # a held key repeats
+    page.keyboard.up(key)
+    expect(row).to_have_count(0)
+    expect(_list(page, "removable")).to_have_attribute(
+        "aria-activedescendant", "listview-opt-Manog"
+    )
+    _expect_in_frame(above)
+    # The removed entry was not selected, so the app does not run again.
+    page.wait_for_timeout(300)
+    expect(runs).to_have_text("removable_runs=3")
+    expect(above).to_have_attribute("aria-selected", "true")
+
+
+def test_the_x_shows_without_a_hover_and_adds_no_height(page: Page):
+    root = _root(page, "removable")
+    row = _add_entry(root, "Manog")
+    page.mouse.move(0, 0)
+    expect(_x(root, "Manog")).to_be_visible()
+    _expect_in_frame(_x(root, "Manog"))
+    height = "el => el.getBoundingClientRect().height"
+    assert row.evaluate(height) == pytest.approx(
+        _option(root, "tuna").evaluate(height), abs=0.5
+    )
+
+
+def test_a_long_added_entry_breaks_beside_the_x(page: Page):
+    root = _root(page, "removable")
+    row = _add_entry(root, "Donaudampfschiff" * 20)
+    boxes = row.evaluate(
+        """el => {
+            const box = (part) => el.querySelector(part).getBoundingClientRect();
+            const body = el.closest(".listview-body");
+            return {
+                labelEnd: box(".listview-item__label").right,
+                iconStart: box(".listview-item__remove svg").left,
+                overflow: body.scrollWidth - body.clientWidth,
+            };
+        }"""
+    )
+    assert boxes["labelEnd"] <= boxes["iconStart"]
+    assert boxes["overflow"] == 0
+
+
+@pytest.mark.parametrize("instance", ["removable", "newopt"])  # a tree, a listbox
+def test_a_listview_with_an_added_entry_is_accessible(page: Page, instance: str):
+    root = _root(page, instance)
+    _add_entry(root, "Manog")
+    page.wait_for_timeout(300)  # the color transitions of the rows and the frame
+    assert _violations(page, root) == []
+
+
+def test_a_press_on_the_x_that_slides_off_does_nothing(page: Page):
+    # Press, slide off, release: the usual way to take a press back. The browser
+    # sends the click to the row, which is around both places.
+    root = _root(page, "removable")
+    row = _add_entry(root, "Manog")
+    expect(stext(page, "removable_runs")).to_have_text("removable_runs=1")
+    _x(root, "Manog").hover()
+    page.mouse.down()
+    row.locator(".listview-item__label").hover()
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    expect(row).to_have_attribute("aria-selected", "true")
+    expect(stext(page, "removable_runs")).to_have_text("removable_runs=1")

@@ -270,7 +270,7 @@ PARAMS = [
         "Parameter": "accept_new_options",
         "Type": "bool",
         "Default": "False",
-        "Description": "Let users add entries not in options; each comes back in the type of the other options: a dict, an int, or the typed string.",
+        "Description": "Let users add entries not in options; each comes back in the type of the other options: a dict, an int, or the typed string. The × on its row or the Delete key removes an added entry.",
     },
     {
         "Parameter": "max_selections",
@@ -294,7 +294,7 @@ PARAMS = [
         "Parameter": "texts",
         "Type": "ListviewTexts | Mapping[str, str] | None",
         "Default": "None",
-        "Description": "The texts the widget shows, for another language or your own wording: search_placeholder, ungrouped_label, no_options, add_option, select_all, deselect_all, whole_number_hint, disabled_option_hint, max_selections_hint. A missing key keeps the English text. pick_texts() picks the dict for a locale.",
+        "Description": "The texts the widget shows, for another language or your own wording: search_placeholder, ungrouped_label, no_options, add_option, remove_option, select_all, deselect_all, whole_number_hint, disabled_option_hint, max_selections_hint. A missing key keeps the English text. pick_texts() picks the dict for a locale.",
     },
     {
         "Parameter": "height",

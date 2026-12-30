@@ -641,8 +641,9 @@ def listview(
         - All options are ``str``, mixed, or absent: the text as a ``str``.
 
         An unknown ``default`` follows the same rule; with ``int`` options, it
-        must be a whole number. The entry stays a row of the widget while the
-        widget keeps its state; ``listview()`` never adds it to ``options``.
+        must be a whole number. The entry stays a row of the widget until the
+        user removes it, with the × on its row or the Delete key, or the widget
+        loses its state; ``listview()`` never adds it to ``options``.
         ``max_selections`` still applies.
 
     max_selections : int or None
@@ -679,6 +680,8 @@ def listview(
         - ``"no_options"``: "No options to select", in a list without options.
         - ``"add_option"``: "Add option", in the empty input field of
           ``accept_new_options``.
+        - ``"remove_option"``: "Remove (Delete key)", the tooltip of the × on
+          an added entry. A screen reader speaks it with the row.
         - ``"select_all"`` and ``"deselect_all"``: "Select all" and "Deselect
           all", on the toggle of ``select_all``.
         - ``"whole_number_hint"``: "Enter a whole number", when the user enters

@@ -8,6 +8,7 @@ import { NewOptionInput } from "./components/NewOptionInput";
 import { ListviewHeader } from "./components/ListviewHeader";
 import { ListviewBody } from "./components/ListviewBody";
 import { ListBlocks } from "./components/ListBlocks";
+import type { RowRemoval } from "./components/ListItem";
 import { useSelection } from "./hooks/useSelection";
 import { useKeyboardNav } from "./hooks/useKeyboardNav";
 import { useFilter } from "./hooks/useFilter";
@@ -24,6 +25,9 @@ import { useSelectAll } from "./hooks/useSelectAll";
 import { useScrollToGroup, useScrollToId } from "./hooks/useScrollToId";
 import { useLatestRequest } from "./hooks/useLatestRequest";
 import { reuseUnchangedItems } from "./utils/items";
+
+// Shared for its identity: a new empty set per change would count as one.
+const NO_REMOVABLE_ROWS: ReadonlySet<ListviewItem> = new Set();
 
 export interface ListviewProps {
   data: ListviewData;
@@ -108,12 +112,20 @@ export const Listview: FC<ListviewProps> = ({
   });
 
   // The accept_new_options rows, and every row the list renders.
-  const { newOptionItems, allItems, rememberAdded } = useNewOptionRows({
-    items,
-    acceptNewOptions: data.accept_new_options,
-    seedSelection,
-    selection: selection.selection,
-  });
+  const { newOptionItems, allItems, rememberAdded, forgetAdded } =
+    useNewOptionRows({
+      items,
+      acceptNewOptions: data.accept_new_options,
+      seedSelection,
+      selection: selection.selection,
+    });
+
+  // The user can remove every row that is not in `options`. By object, as
+  // `rowPosition` keys the rows: the filter and the blocks pass them through.
+  const removableRows = useMemo(
+    () => (widgetDisabled ? NO_REMOVABLE_ROWS : new Set(newOptionItems)),
+    [widgetDisabled, newOptionItems],
+  );
 
   // The query the list filters by: the field's text while the field shows,
   // none while a rerun has turned search off. A keyed instance keeps `query`
@@ -172,6 +184,16 @@ export const Listview: FC<ListviewProps> = ({
       selection.toggle(id);
     },
     [widgetDisabled, selection],
+  );
+
+  // An added row shows for as long as the added entries or the selection name
+  // it, so its removal takes it out of both.
+  const onRemove = useCallback(
+    (id: Id) => {
+      selection.deselectVisible([id]);
+      forgetAdded(id);
+    },
+    [selection, forgetAdded],
   );
 
   const onEscape = useCallback(() => {
@@ -247,6 +269,8 @@ export const Listview: FC<ListviewProps> = ({
     onSelect,
     onToggleGroup: collapse.toggle,
     onSetAllGroups: asTree ? collapse.setAll : undefined,
+    removableRows,
+    onRemove,
     searching: isFiltering,
     onSlash: data.enable_search ? onSlash : undefined,
     onEscape,
@@ -257,6 +281,17 @@ export const Listview: FC<ListviewProps> = ({
     scrollToGroup,
   });
 
+  // A click on a header opens or closes its group and, like a click on a row,
+  // moves the keyboard focus there, so the arrows resume from the header. A
+  // double-click opens or closes every group.
+  const { onHeaderClick, onRemoveClick, onMouseDownCapture, onClickCapture } =
+    useHeaderClicks({
+      bodyRef,
+      collapse,
+      setFocusToGroup: nav.setFocusToGroup,
+      scrollToGroup,
+    });
+
   // Stable identity (empty deps) via a latest-values ref, so the memoized
   // ListItem rows can bail out when only a sibling row's selected/focused state
   // changed. selection.toggle and nav.setFocusToId are recreated every render
@@ -266,12 +301,16 @@ export const Listview: FC<ListviewProps> = ({
     widgetDisabled,
     setFocusToId: nav.setFocusToId,
     toggle: selection.toggle,
+    removeRow: nav.removeRow,
+    onRemoveClick,
   });
   // eslint-disable-next-line react/refs -- a deliberate render-body ref, see above
   itemClickRef.current = {
     widgetDisabled,
     setFocusToId: nav.setFocusToId,
     toggle: selection.toggle,
+    removeRow: nav.removeRow,
+    onRemoveClick,
   };
   const onItemClick = useCallback((id: Id) => {
     const {
@@ -289,16 +328,20 @@ export const Listview: FC<ListviewProps> = ({
     toggle(id);
   }, []);
 
-  // A click on a header opens or closes its group and, like a click on a row,
-  // moves the keyboard focus there, so the arrows resume from the header. A
-  // double-click opens or closes every group.
-  const { onHeaderClick, onMouseDownCapture, onClickCapture } = useHeaderClicks(
-    {
-      bodyRef,
-      collapse,
-      setFocusToGroup: nav.setFocusToGroup,
-      scrollToGroup,
-    },
+  // The × of the added rows, under the same rule: one object with a stable
+  // identity. A disabled listview has no removable row.
+  const removeText = data.texts.remove_option;
+  const removeTextId = useId();
+  const removal = useMemo<RowRemoval>(
+    () => ({
+      text: removeText,
+      textId: removeTextId,
+      onRemove: (id) => {
+        itemClickRef.current.onRemoveClick();
+        itemClickRef.current.removeRow(id);
+      },
+    }),
+    [removeText, removeTextId],
   );
 
   const onAddNewOption = useAddNewOption({
@@ -420,6 +463,8 @@ export const Listview: FC<ListviewProps> = ({
           focusedId={nav.focusedId}
           focusedGroup={nav.focusedGroup}
           onItemClick={onItemClick}
+          removableRows={removableRows}
+          removal={removal}
           onHeaderClick={onHeaderClick}
         />
       </ListviewBody>
@@ -435,6 +480,14 @@ export const Listview: FC<ListviewProps> = ({
             onAdd={onAddNewOption}
           />
         </div>
+      )}
+
+      {/* What a screen reader speaks with a removable row (aria-describedby).
+          Last: listview.css styles the list by the footer right below it. */}
+      {removableRows.size > 0 && (
+        <span id={removeTextId} hidden>
+          {removeText}
+        </span>
       )}
     </div>
   );

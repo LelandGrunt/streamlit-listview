@@ -3,6 +3,15 @@ import type { MouseEvent } from "react";
 import type { Id, ListviewItem } from "../types";
 import { idKey } from "../utils/ids";
 
+/** What a removable row needs; one object for all rows, with a stable identity. */
+export interface RowRemoval {
+  /** The tooltip of the × (the text `remove_option`). */
+  text: string;
+  /** The DOM id of the hidden element that describes the row to a screen reader. */
+  textId: string;
+  onRemove: (id: Id) => void;
+}
+
 export interface ListItemProps {
   item: ListviewItem;
   /** Stable DOM id so the listbox can target aria-activedescendant. */
@@ -28,6 +37,8 @@ export interface ListItemProps {
   /** Multi mode at max_selections and not selected: visually muted. */
   muted: boolean;
   onSelect: (id: Id) => void;
+  /** Set on a row that the user can remove: it then shows a ×. */
+  removal?: RowRemoval | undefined;
 }
 
 /**
@@ -39,6 +50,10 @@ export interface ListItemProps {
  * attributes (listview.css styles those selectors directly); focused/muted are
  * modifier classes. The row exposes the locked
  * data-testid="stListviewOption-<id>" that the e2e suite selects on.
+ *
+ * A removable row shows a ×. It is a span that assistive technology does not
+ * see: an option may hold no control, and the × is no Tab stop. The row's
+ * description names the key that does the same (`useKeyboardNav`).
  */
 export const ListItem = memo(function ListItem({
   item,
@@ -51,6 +66,7 @@ export const ListItem = memo(function ListItem({
   focused,
   muted,
   onSelect,
+  removal,
 }: ListItemProps) {
   const handleClick = (_event: MouseEvent<HTMLDivElement>): void => {
     if (disabled) {
@@ -62,7 +78,8 @@ export const ListItem = memo(function ListItem({
   const className =
     "listview-item" +
     (focused ? " listview-item--focused" : "") +
-    (muted ? " listview-item--muted" : "");
+    (muted ? " listview-item--muted" : "") +
+    (removal ? " listview-item--removable" : "");
 
   return (
     <div
@@ -75,9 +92,34 @@ export const ListItem = memo(function ListItem({
       aria-setsize={setSize}
       aria-selected={selected}
       aria-disabled={disabled || undefined}
+      aria-describedby={removal?.textId}
       onClick={handleClick}
     >
       <span className="listview-item__label">{item.label}</span>
+      {removal && (
+        <span
+          className="listview-item__remove"
+          data-testid={`stListviewRemoveOption-${idKey(item.id)}`}
+          aria-hidden="true"
+          title={removal.text}
+          onClick={(event) => {
+            // Not a click on the row, which would select it.
+            event.stopPropagation();
+            removal.onRemove(item.id);
+          }}
+        >
+          {/* inline glyph (no icon dependency), as in SearchField */}
+          <svg viewBox="0 0 24 24" width="1em" height="1em" focusable="false">
+            <path
+              d="M6 6l12 12M18 6L6 18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      )}
     </div>
   );
 });

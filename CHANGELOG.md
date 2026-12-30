@@ -6,9 +6,10 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 
 ### Added
 
-- **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers nine texts, among them the add field, the Select all toggle and the three hints below the add field. A missing key keeps the English text. The type `ListviewTexts` names the keys for editors and type checkers. See [Texts and languages](README.md#texts-and-languages).
+- **`texts` replaces the texts that the listview shows,** for another language or for your own wording: `texts={"add_option": "Add city"}`. It covers ten texts, among them the add field, the Select all toggle and the three hints below the add field. A missing key keeps the English text. The type `ListviewTexts` names the keys for editors and type checkers. See [Texts and languages](README.md#texts-and-languages).
 - **`pick_texts` picks the texts for the user's language.** `texts=pick_texts(TEXTS, st.context.locale)` takes the best match from a dict keyed by locale: a user with `de-AT` gets the texts of `de-DE`. Without a match the listview stays English.
 - **A double-click on a group header opens or closes all groups.** With `collapsible_groups=True`, the first click toggles its group as before, and the second gives every other group the same state. On the keyboard, Shift+← closes all groups and Shift+→ opens them. Before, the second click could hit another header, or select a row that had moved under the pointer. See [Collapsible groups](README.md#collapsible-groups).
+- **Users can remove an entry they added.** With `accept_new_options=True`, each added entry shows a ×. A click on it removes the entry, and so does Delete or Backspace while its row has the focus. Before, a mistyped entry stayed in the list until the listview started again. `on_change` runs only when the entry was selected. The × also shows on an entry that only `default` names, and on a selected option that you removed from `options`. The text `remove_option` translates the tooltip of the ×. Your app needs no change. See [Return value](README.md#return-value).
 - The demo switches the listview's texts between English, German and French, in the **Behavior** section.
 
 ### Changed
@@ -19,6 +20,7 @@ Notable changes to `streamlit-listview`. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- **An added entry that you store in `options` leaves the list when you delete it there.** Before, it came back as an added entry after the user had deselected it. A selected entry stays, as every selected option does with `accept_new_options=True`.
 - **A word wider than the listview breaks** in a group header, in the text of an empty list and in the hint below the add field. Before, a long group name or `placeholder` made the list scroll sideways.
 - **The list keeps the focused row in view when its rows differ in height.** In a list with a short first label and longer ones that wrap, End could leave the focused row up to 2,240 px below the frame. Enter then selected a row that the user could not see. In Firefox and in WebKit, Safari's engine, a single arrow key could do the same. The scroll to an added entry had the same fault, and so had the jump to `default` in Chromium.
 - **The jump to `default` works in a tab that is not open.** Before, the list stood at its top when the user opened the tab. In Chromium, a list below the fold or in a closed expander could also show rows other than the default when it came into view.
