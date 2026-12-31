@@ -17,7 +17,7 @@ A `CLAUDE.md` in a subdirectory loads the first time Claude reads, writes or edi
 | `streamlit_listview/CLAUDE.md` | the Python wrapper: file map, parameter checks, texts, id rules, row identity, new entries, the `format_func` contract, icons |
 | `streamlit_listview/frontend/CLAUDE.md` | the frontend: file map, shared helpers, selection state, groups, render chunks and row height, row icons, the search, the add field, the help popover, the texts, Markdown safety, the selectors that tests use |
 | `.claude/rules/frontend-theming.md` | the stylesheet: theming, the sidebar swap, surface pairs, painted states; loads with the files its `paths` name |
-| `demo/CLAUDE.md` | the demo: the widget key, presets and generated code, the theme switcher, deployment, the tour's labels |
+| `demo/CLAUDE.md` | the demo: the widget key, the tabs and the configuration panel, presets and generated code, the theme switcher, deployment, the tour's labels |
 | `.claude/skills/release/SKILL.md` | the release checklist (`/release`) |
 | `BENCHMARKS.md` | the performance benchmarks: concept, how to run, compare and read them |
 | `scripts/gif/README.md` | the README GIFs, the tour and the visual comparison |
