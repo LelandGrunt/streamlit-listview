@@ -10,7 +10,8 @@ def parse_options_text(text):
     - Empty/whitespace/None -> [] (caller falls back to the built-in dataset).
     - Valid JSON array -> that list.
     - Valid JSON object/scalar -> wrapped in a single-element list.
-    - Anything else -> one option per non-empty line.
+    - Anything else -> one option per non-empty line. That includes JSON that
+      Python refuses to parse: a huge integer or very deep nesting.
 
     Shape validation (e.g. dicts missing "id") is left to listview, which raises
     a ValueError the app surfaces via st.error.
@@ -20,7 +21,10 @@ def parse_options_text(text):
     stripped = text.strip()
     try:
         parsed = json.loads(stripped)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
+        # Not only JSONDecodeError (a ValueError): valid JSON can exceed Python's
+        # limits. An integer above 4300 digits raises a plain ValueError, deep
+        # nesting a RecursionError.
         return [line.strip() for line in stripped.splitlines() if line.strip()]
     if isinstance(parsed, list):
         return parsed

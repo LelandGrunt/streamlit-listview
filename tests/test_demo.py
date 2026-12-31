@@ -304,6 +304,21 @@ def test_parse_lines_when_not_json():
     ]
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["[" + "1" * 5000 + "]", "[" * 100_000 + "]" * 100_000],
+    ids=["integer of 5000 digits", "100,000 nested arrays"],
+)
+def test_parse_json_beyond_pythons_limits_falls_back_to_lines(text):
+    """Valid JSON that Python refuses to parse counts as text, like invalid JSON.
+
+    json.loads raises a plain ValueError for an integer above 4300 digits and a
+    RecursionError for deep nesting. resolve_dataset runs outside the try around
+    the listview call, so either one showed a traceback in place of the demo.
+    """
+    assert parsing.parse_options_text(text) == [text]
+
+
 def test_parse_single_json_object_is_wrapped():
     assert parsing.parse_options_text('{"id": "x"}') == [{"id": "x"}]
 
