@@ -95,7 +95,7 @@ def flatten_theme(text):
 def theme_variants(options):
     """The ``[theme.light]`` / ``[theme.dark]`` variants a flattened theme defines.
 
-    With both, the viewer picks between them in the app menu (⋮ → Settings).
+    With both, the viewer picks between them in the app menu (⋮).
     """
     return [
         variant
